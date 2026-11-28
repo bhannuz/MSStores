@@ -2,6 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
 const $ = id => document.getElementById(id);
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -19,7 +20,6 @@ function view(id) {
 function setupLogin() {
   const email = store.get("ms_email");
   const shopName = store.get("ms_shop");
-  $("email").hidden = !!email;
   $("login-title").textContent = shopName || "Welcome";
   $("forgot").hidden = false;
   $("switch").hidden = !email;
@@ -53,12 +53,19 @@ onAuthStateChanged(auth, user => {
 
 const doLogin = async () => {
   const pin = $("pin").value.trim();
-  const email = (store.get("ms_email") || $("email").value).trim();
   $("login-error").textContent = "";
-  if (!email) { $("login-error").textContent = "Enter shop email."; return; }
   if (!/^\d{6}$/.test(pin)) { $("login-error").textContent = "Enter 6 digits."; return; }
   try {
-    await signInWithEmailAndPassword(auth, email, pin);
+    const h = await sha(pin);
+    const idx = doc(db, "codeIndex", h);
+    let email = store.get("ms_email");
+    if (!email) {
+      const s = await getDoc(idx);
+      if (!s.exists()) { $("login-error").textContent = "Code not found. Use Forgot code or Create new shop."; $("pin").value = ""; return; }
+      email = s.data().email;
+    }
+    const cred = await signInWithEmailAndPassword(auth, email, pin);
+    getDoc(idx).then(s => { if (!s.exists()) setDoc(idx, { email, uid: cred.user.uid }); }).catch(() => {});
   } catch (e) {
     $("login-error").textContent = e.code === "auth/too-many-requests"
       ? "Too many tries. Wait a few minutes." : "Wrong code. Try again.";
@@ -67,14 +74,15 @@ const doLogin = async () => {
 };
 $("login-btn").onclick = doLogin;
 $("pin").addEventListener("input", () => {
-  if ($("pin").value.length === 6 && (store.get("ms_email") || $("email").value)) doLogin();
+  if ($("pin").value.length === 6) doLogin();
 });
 
 $("forgot").onclick = async () => {
-  const email = (store.get("ms_email") || $("email").value).trim();
-  if (!email) { $("login-error").textContent = "Enter shop email first."; $("email").hidden = false; return; }
+  const email = (store.get("ms_email") || prompt("Enter your shop email") || "").trim();
+  if (!email) return;
   try {
     await sendPasswordResetEmail(auth, email);
+    store.set("ms_email", email);
     $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(email) + '. Open it and set a new 6-digit code.</span>';
   } catch (e) {
     $("login-error").textContent = "Couldn't send link. Check the email.";
@@ -100,11 +108,17 @@ $("create-btn").onclick = async () => {
   if (!/^\S+@\S+\.\S+$/.test(d.email)) return err.textContent = "Enter a valid email.";
   if (d.gstin && d.gstin.length !== 15) return err.textContent = "GSTIN must be 15 characters.";
 
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
   creating = true;
   try {
+    let code, h;
+    for (let i = 0; i < 10; i++) {
+      code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+      h = await sha(code);
+      if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
+    }
     const cred = await createUserWithEmailAndPassword(auth, d.email, code);
     await setDoc(doc(db, "shops", cred.user.uid), { ...d, createdAt: serverTimestamp() });
+    await setDoc(doc(db, "codeIndex", h), { email: d.email, uid: cred.user.uid });
     $("new-code").textContent = code;
     view("v-code");
   } catch (e) {

@@ -1,0 +1,57 @@
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function printBill(b, shop) {
+  const ds = new Date(b.date).toLocaleDateString("en-GB");
+  const c = b.customer || {};
+  const rows = b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="r">${l.qty} ${esc(l.unit)}</td><td class="r">${fmt(l.price)}</td><td class="r">${fmt(l.amount)}</td></tr>`).join("");
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Bill ${b.no}</title>
+<style>
+@page{size:A4;margin:12mm}
+body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:0}
+h1{font-size:22px;margin:0 0 4px}
+.title{text-align:center;font-weight:bold;letter-spacing:2px;border-top:1px solid #111;border-bottom:1px solid #111;padding:6px 0;margin:10px 0}
+.head{display:flex;justify-content:space-between;gap:20px}
+.head>div{width:50%;line-height:1.5}
+.right{text-align:right}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{border:1px solid #444;padding:6px 8px;text-align:left}
+th{background:#eee}
+.r{text-align:right}
+.total{display:flex;justify-content:flex-end;font-size:17px;font-weight:bold;margin-top:10px}
+.foot{margin-top:24px;display:flex;justify-content:space-between;font-size:12px}
+</style></head><body>
+<div class="head">
+  <div>
+    <h1>${esc(shop.name)}</h1>
+    ${esc(shop.address)}<br>
+    Cell: ${esc(shop.phone)}${shop.gstin ? "<br>GSTIN: " + esc(shop.gstin) : ""}
+  </div>
+  <div class="right">
+    <b>Bill No:</b> ${b.no} &nbsp; <b>Date:</b> ${ds}<br><br>
+    <b>Customer</b><br>
+    ${esc(c.name || "Cash customer")}<br>
+    ${c.phone ? "Cell: " + esc(c.phone) + "<br>" : ""}${esc(c.address || "")}
+  </div>
+</div>
+<div class="title">${b.mode === "khata" ? "CREDIT BILL" : "CASH BILL"}</div>
+<table>
+  <tr><th style="width:40px">#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+  ${rows}
+</table>
+<div class="total">Total: ₹${fmt(b.total)}</div>
+<div class="foot"><span>${b.mode === "khata" ? "Amount added to khata" : "Paid in cash"}</span><span>Thank you. Visit again.</span></div>
+</body></html>`;
+
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(f);
+  f.contentDocument.open();
+  f.contentDocument.write(html);
+  f.contentDocument.close();
+  setTimeout(() => {
+    f.contentWindow.focus();
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 3000);
+  }, 300);
+}

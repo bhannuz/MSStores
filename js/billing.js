@@ -1,0 +1,177 @@
+import { auth, db } from "./firebase.js";
+import { state } from "./app.js";
+import { printBill } from "./print.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const root = document.getElementById("tab-bill");
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const r2 = n => Math.round(n * 100) / 100;
+const rupee = n => "₹" + r2(n).toLocaleString("en-IN");
+
+let products = [], cart = [], unsub = null, q = "", last = null, saving = false;
+
+function build() {
+  root.innerHTML = `
+  <div id="b-main">
+    <div class="card">
+      <div class="two"><input id="b-cname" placeholder="Customer name"><input id="b-cphone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile"></div>
+      <input id="b-caddr" placeholder="Address (optional)">
+    </div>
+    <div class="card" style="margin-top:10px">
+      <input id="b-search" placeholder="Search item">
+      <div id="b-tiles" class="tiles"></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div id="b-cart"></div>
+      <div class="totalrow"><span>Total</span><b id="b-total">₹0</b></div>
+      <p id="b-err" class="error"></p>
+      <div class="two">
+        <button id="b-khata" class="btn big">Put on khata</button>
+        <button id="b-cash" class="btn primary big">Cash received</button>
+      </div>
+    </div>
+  </div>
+  <div id="b-done" class="card" hidden>
+    <h2 class="ok">Bill saved</h2>
+    <p id="b-doneinfo" class="muted"></p>
+    <button id="b-print" class="btn primary big">Print bill</button>
+    <button id="b-wa" class="btn big">Send on WhatsApp</button>
+    <button id="b-new" class="btn ghost big">New bill</button>
+  </div>`;
+
+  $("b-search").oninput = e => { q = e.target.value.toLowerCase(); renderTiles(); };
+  $("b-tiles").onclick = e => {
+    const t = e.target.closest("[data-id]");
+    if (!t) return;
+    const p = products.find(x => x.id === t.dataset.id);
+    const line = cart.find(l => l.id === p.id);
+    if (line) line.qty = r2(line.qty + 1);
+    else cart.push({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: 1 });
+    renderCart();
+  };
+  $("b-cart").oninput = e => {
+    const row = e.target.closest("[data-i]");
+    if (!row) return;
+    const l = cart[+row.dataset.i];
+    const v = parseFloat(e.target.value) || 0;
+    if (e.target.classList.contains("q")) l.qty = v;
+    if (e.target.classList.contains("p")) l.price = v;
+    row.querySelector(".amt").textContent = rupee(l.qty * l.price);
+    updateTotal();
+  };
+  $("b-cart").onclick = e => {
+    if (!e.target.classList.contains("x")) return;
+    cart.splice(+e.target.closest("[data-i]").dataset.i, 1);
+    renderCart();
+  };
+  $("b-cash").onclick = () => save("cash");
+  $("b-khata").onclick = () => save("khata");
+  $("b-print").onclick = () => printBill(last, state.shop);
+  $("b-wa").onclick = whatsapp;
+  $("b-new").onclick = newBill;
+  renderTiles();
+  renderCart();
+}
+
+function renderTiles() {
+  const list = products.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40);
+  $("b-tiles").innerHTML = list.length ? list.map(p => `
+    <div class="tile" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span>₹${p.price} / ${esc(p.unit)}</span></div>`).join("")
+    : `<p class="muted" style="grid-column:1/-1;margin:8px 0 0">${products.length ? "No match." : "Add items in the Stock tab first."}</p>`;
+}
+
+function renderCart() {
+  $("b-cart").innerHTML = cart.length ? cart.map((l, i) => `
+    <div class="line" data-i="${i}">
+      <div><b>${esc(l.name)}</b> <span class="muted">${esc(l.unit)}</span></div>
+      <div class="lc">
+        <input class="q" type="number" inputmode="decimal" step="any" value="${l.qty}">
+        <span>×</span>
+        <input class="p" type="number" inputmode="decimal" step="any" value="${l.price}">
+        <b class="amt">${rupee(l.qty * l.price)}</b>
+        <button class="x btn ghost" aria-label="Remove">✕</button>
+      </div>
+    </div>`).join("") : `<p class="muted" style="margin:0">Tap items above to add to the bill.</p>`;
+  updateTotal();
+}
+
+const total = () => r2(cart.reduce((s, l) => s + l.qty * l.price, 0));
+function updateTotal() { $("b-total").textContent = rupee(total()); }
+
+async function save(mode) {
+  if (saving) return;
+  const err = $("b-err");
+  err.textContent = "";
+  const lines = cart.filter(l => l.qty > 0).map(l => ({ ...l, amount: r2(l.qty * l.price) }));
+  if (!lines.length) return err.textContent = "Add at least one item.";
+  const customer = { name: $("b-cname").value.trim(), phone: $("b-cphone").value.trim(), address: $("b-caddr").value.trim() };
+  if (mode === "khata" && (!customer.name || !/^\d{10}$/.test(customer.phone)))
+    return err.textContent = "For khata, enter customer name and 10-digit mobile.";
+  if (customer.phone && !/^\d{10}$/.test(customer.phone)) return err.textContent = "Mobile must be 10 digits.";
+
+  const t = r2(lines.reduce((s, l) => s + l.amount, 0));
+  const uid = state.uid;
+  const counterRef = doc(db, "shops", uid, "meta", "counter");
+  const billRef = doc(collection(db, "shops", uid, "bills"));
+  const custRef = mode === "khata" ? doc(db, "shops", uid, "customers", customer.phone) : null;
+  const date = new Date().toISOString();
+  saving = true;
+  $("b-cash").textContent = $("b-khata").textContent = "Saving…";
+  try {
+    const no = await runTransaction(db, async tx => {
+      const c = await tx.get(counterRef);
+      const prods = await Promise.all(lines.map(l => tx.get(doc(db, "shops", uid, "products", l.id))));
+      const cust = custRef ? await tx.get(custRef) : null;
+      const n = (c.exists() ? c.data().bill : 0) + 1;
+      tx.set(counterRef, { bill: n });
+      prods.forEach((p, i) => { if (p.exists()) tx.update(p.ref, { stock: Math.round((p.data().stock - lines[i].qty) * 1000) / 1000 }); });
+      if (custRef) tx.set(custRef, { ...customer, balance: r2((cust.exists() ? cust.data().balance || 0 : 0) + t), updatedAt: serverTimestamp() }, { merge: true });
+      tx.set(billRef, { no: n, date, customer, lines, total: t, mode, createdAt: serverTimestamp() });
+      return n;
+    });
+    last = { no, date, customer, lines, total: t, mode };
+    $("b-doneinfo").textContent = `Bill ${no} · ${rupee(t)} · ${mode === "khata" ? "on khata" : "cash"}`;
+    $("b-main").hidden = true;
+    $("b-done").hidden = false;
+  } catch (e) {
+    err.textContent = "Couldn't save. Check internet and try again.";
+  }
+  saving = false;
+  $("b-cash").textContent = "Cash received";
+  $("b-khata").textContent = "Put on khata";
+}
+
+function whatsapp() {
+  const s = state.shop, b = last;
+  const text = `*${s.name}*\nBill ${b.no} · ${new Date(b.date).toLocaleDateString("en-GB")}\n` +
+    b.lines.map(l => `${l.name} ${l.qty} ${l.unit} × ${l.price} = ${l.amount}`).join("\n") +
+    `\n*Total: ₹${b.total}*${b.mode === "khata" ? " (on khata)" : ""}\nThank you`;
+  const ph = /^\d{10}$/.test(b.customer.phone) ? "91" + b.customer.phone : "";
+  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, "_blank");
+}
+
+function newBill() {
+  cart = []; last = null;
+  ["b-cname", "b-cphone", "b-caddr", "b-search"].forEach(id => $(id).value = "");
+  q = "";
+  $("b-err").textContent = "";
+  $("b-done").hidden = true;
+  $("b-main").hidden = false;
+  renderTiles(); renderCart();
+}
+
+function start() {
+  if (unsub) unsub();
+  cart = []; last = null;
+  build();
+  unsub = onSnapshot(collection(db, "shops", state.uid, "products"), snap => {
+    products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if ($("b-tiles")) renderTiles();
+  });
+}
+
+document.addEventListener("signedin", start);
+if (state.uid) start();
+onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); unsub = null; products = []; cart = []; } });
