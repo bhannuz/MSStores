@@ -31,3 +31,14 @@ main{padding:14px;padding-bottom:90px;max-width:820px;margin:0 auto}
 .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:8px;cursor:pointer}
 .low{color:var(--bad);font-weight:600}
 .lnk{color:var(--accent);cursor:pointer;font-size:14px;margin-left:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin-top:8px;max-height:260px;overflow:auto}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.tile span{color:var(--muted);font-size:12px}
+.tile:active{background:#e8eefc}
+.line{padding:10px 0;border-bottom:1px solid var(--line)}
+.lc{display:flex;align-items:center;gap:6px;margin-top:4px}
+.lc input{width:76px;padding:10px;margin:0}
+.lc .amt{margin-left:auto}
+.totalrow{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin:12px 0 4px}
+.totalrow b{font-size:28px}
+#b-done .btn{margin-top:8px}
