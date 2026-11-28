@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -109,6 +109,7 @@ $("create-btn").onclick = async () => {
   if (d.gstin && d.gstin.length !== 15) return err.textContent = "GSTIN must be 15 characters.";
 
   creating = true;
+  let cred = null;
   try {
     let code, h;
     for (let i = 0; i < 10; i++) {
@@ -116,15 +117,21 @@ $("create-btn").onclick = async () => {
       h = await sha(code);
       if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
     }
-    const cred = await createUserWithEmailAndPassword(auth, d.email, code);
+    cred = await createUserWithEmailAndPassword(auth, d.email, code);
     await setDoc(doc(db, "shops", cred.user.uid), { ...d, createdAt: serverTimestamp() });
     await setDoc(doc(db, "codeIndex", h), { email: d.email, uid: cred.user.uid });
     $("new-code").textContent = code;
     view("v-code");
   } catch (e) {
     creating = false;
-    err.textContent = e.code === "auth/email-already-in-use"
-      ? "This email already has a shop. Use Forgot code." : "Couldn't create shop. Try again.";
+    if (cred) { await deleteUser(cred.user).catch(() => {}); }
+    const m = {
+      "auth/email-already-in-use": "This email already has a shop. Use Forgot code.",
+      "auth/operation-not-allowed": "Turn on Email/Password in Firebase Authentication.",
+      "auth/network-request-failed": "No internet. Try again.",
+      "permission-denied": "Firestore rules not published. Publish firestore.rules."
+    };
+    err.textContent = (m[e.code] || "Couldn't create shop. Try again.") + " (" + (e.code || e.message) + ")";
   }
 };
 
