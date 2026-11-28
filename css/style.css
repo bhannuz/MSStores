@@ -66,3 +66,4 @@ main{padding-bottom:150px}
   #h-list{display:grid;grid-template-columns:repeat(2,1fr);gap:0 12px}
   .ql{max-width:320px}
 }
+@media (max-width:899px){.bottomnav{grid-template-columns:repeat(3,1fr)}}
