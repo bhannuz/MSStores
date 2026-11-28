@@ -10,7 +10,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const r2 = n => Math.round(n * 100) / 100;
 const rupee = n => "₹" + r2(n).toLocaleString("en-IN");
 
-let products = [], cart = [], unsub = null, q = "", last = null, saving = false;
+let customers = [], unsub2 = null, products = [], cart = [], unsub = null, q = "", last = null, saving = false;
 
 function build() {
   root.innerHTML = `
@@ -67,6 +67,11 @@ function build() {
     if (!e.target.classList.contains("x")) return;
     cart.splice(+e.target.closest("[data-i]").dataset.i, 1);
     renderCart();
+  };
+  $("b-cphone").oninput = e => {
+    const v = e.target.value.trim();
+    const c = /^\d{10}$/.test(v) && customers.find(x => x.id === v);
+    if (c) { if (!$("b-cname").value) $("b-cname").value = c.name; if (!$("b-caddr").value) $("b-caddr").value = c.address || ""; }
   };
   $("b-cash").onclick = () => save("cash");
   $("b-khata").onclick = () => save("khata");
@@ -168,15 +173,19 @@ function newBill() {
 
 function start() {
   if (unsub) unsub();
+  if (unsub2) unsub2();
   cart = []; last = null;
   build();
   unsub = onSnapshot(collection(db, "shops", state.uid, "products"), snap => {
     products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if ($("b-tiles")) renderTiles();
   });
+  unsub2 = onSnapshot(collection(db, "shops", state.uid, "customers"), snap => {
+    customers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  });
 }
 
 document.addEventListener("tabchange", e => { if (e.detail === "bill" && last) newBill(); });
 document.addEventListener("signedin", start);
 if (state.uid) start();
-onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); unsub = null; products = []; cart = []; } });
+onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); if (unsub2) unsub2(); unsub = unsub2 = null; products = []; customers = []; cart = []; } });
