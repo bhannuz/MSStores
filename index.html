@@ -1,1 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MS Stores</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
 
+<section id="login">
+  <div class="card login-card">
+    <h1>Mudhelli Sunil Agencies</h1>
+    <p class="muted">Sign in to continue</p>
+    <input id="email" type="email" placeholder="name@shop.com" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <p id="login-error" class="error"></p>
+    <button id="login-btn" class="btn primary big">Sign in</button>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <header class="topbar">
+    <span class="brand">MS Stores</span>
+    <button id="logout-btn" class="btn ghost">Sign out</button>
+  </header>
+
+  <main>
+    <div id="tab-bill" class="tab"><div class="card"><h2>New bill</h2><p class="muted">Billing screen comes in the next file.</p></div></div>
+    <div id="tab-khata" class="tab" hidden><div class="card"><h2>Khata</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-stock" class="tab" hidden><div class="card"><h2>Stock</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-report" class="tab" hidden><div class="card"><h2>Report</h2><p class="muted">Coming next.</p></div></div>
+  </main>
+
+  <nav class="bottomnav">
+    <button data-tab="bill" class="active">🧾<span>Bill</span></button>
+    <button data-tab="khata">📒<span>Khata</span></button>
+    <button data-tab="stock">📦<span>Stock</span></button>
+    <button data-tab="report">📊<span>Report</span></button>
+  </nav>
+</section>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
