@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, doc, onSnapshot, setDoc, updateDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, onSnapshot, setDoc, updateDoc, increment, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const root = document.getElementById("tab-customers");
 const $ = id => document.getElementById(id);
@@ -16,7 +16,12 @@ function build() {
   root.innerHTML = `
   <div class="card">
     <input id="c-search" placeholder="Search customer">
-    <div class="row"><button id="c-add" class="btn primary">+ Add customer</button></div>
+    <div class="row">
+      <button id="c-add" class="btn primary">+ Add customer</button>
+      <button id="c-up" class="btn">Upload Excel / CSV</button>
+      <a id="c-tpl" class="lnk">Download template</a>
+    </div>
+    <input id="c-file" type="file" accept=".csv,.xlsx,.xls" hidden>
     <p id="c-msg" class="muted" style="margin:10px 0 0"></p>
   </div>
   <div id="c-form" class="card" hidden style="margin-top:10px">
@@ -40,6 +45,9 @@ function build() {
   <div id="c-list"></div>`;
   $("c-search").oninput = e => { q = e.target.value.toLowerCase(); render(); };
   $("c-add").onclick = () => open(null);
+  $("c-up").onclick = () => $("c-file").click();
+  $("c-file").onchange = importFile;
+  $("c-tpl").onclick = downloadTemplate;
   $("cf-cancel").onclick = () => { $("c-form").hidden = true; };
   $("cf-save").onclick = save;
   $("cf-recv").onclick = receive;
@@ -98,6 +106,65 @@ async function receive() {
     $("c-form").hidden = true;
   } catch (e) {
     err.textContent = "Couldn't save. Try again.";
+  }
+}
+
+function downloadTemplate(e) {
+  e.preventDefault();
+  const csv = "Name,Phone,Address,Balance\nRamesh,9876543210,Shanti Nagar,500\nLakshmi Stores,9123456780,Main Road,0\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "customers-template.csv";
+  a.click();
+}
+
+async function loadXlsx() {
+  if (window.XLSX) return;
+  await new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+async function importFile(e) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const msg = $("c-msg");
+  msg.textContent = "Reading file…";
+  try {
+    await loadXlsx();
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+    const pick = (r, names) => {
+      for (const k of Object.keys(r)) if (names.includes(k.toLowerCase().replace(/[^a-z]/g, ""))) return r[k];
+      return "";
+    };
+    const good = [];
+    let skipped = 0;
+    for (const r of rows) {
+      const name = String(pick(r, ["name", "customer", "customername", "party"])).trim();
+      const phone = String(pick(r, ["phone", "mobile", "mobileno", "phoneno", "cell"])).replace(/\D/g, "").slice(-10);
+      const address = String(pick(r, ["address", "place", "area"])).trim();
+      const bal = parseFloat(pick(r, ["balance", "owes", "due", "khata", "openingbalance"]));
+      if (!name || phone.length !== 10) { skipped++; continue; }
+      good.push({ name, phone, address, bal });
+    }
+    for (let i = 0; i < good.length; i += 400) {
+      const b = writeBatch(db);
+      good.slice(i, i + 400).forEach(g => {
+        const data = { name: g.name, phone: g.phone, address: g.address, updatedAt: serverTimestamp() };
+        if (!isNaN(g.bal)) data.balance = g.bal;
+        else if (!list.find(c => c.id === g.phone)) data.balance = 0;
+        b.set(ref(g.phone), data, { merge: true });
+      });
+      await b.commit();
+    }
+    msg.textContent = `Imported ${good.length} customers` + (skipped ? `, skipped ${skipped} rows without name or valid 10-digit mobile` : "");
+  } catch (err) {
+    msg.textContent = "Couldn't read this file. Use the template.";
   }
 }
 
