@@ -1,21 +1,123 @@
-import { auth } from "./firebase.js";
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { auth, db } from "./firebase.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} }
+};
+
+let creating = false;
+export const state = { uid: null, shop: null };
+
+function view(id) {
+  ["v-login", "v-create", "v-code"].forEach(v => $(v).hidden = v !== id);
+}
+
+function setupLogin() {
+  const email = store.get("ms_email");
+  const shopName = store.get("ms_shop");
+  $("email").hidden = !!email;
+  $("login-title").textContent = shopName || "Welcome";
+  $("forgot").hidden = false;
+  $("switch").hidden = !email;
+  $("login-error").textContent = "";
+  $("pin").value = "";
+  view("v-login");
+}
+
+function maskEmail(e) {
+  const [a, b] = e.split("@");
+  return a.slice(0, 2) + "***@" + b;
+}
+
+async function showApp(user) {
+  const snap = await getDoc(doc(db, "shops", user.uid));
+  state.uid = user.uid;
+  state.shop = snap.exists() ? snap.data() : { name: "My shop" };
+  store.set("ms_email", user.email);
+  store.set("ms_shop", state.shop.name || "");
+  $("shop-name").textContent = state.shop.name || "My shop";
+  $("login").hidden = true;
+  $("app").hidden = false;
+  document.dispatchEvent(new CustomEvent("signedin", { detail: state }));
+}
 
 onAuthStateChanged(auth, user => {
-  $("login").hidden = !!user;
-  $("app").hidden = !user;
-  if (user) document.dispatchEvent(new CustomEvent("signedin", { detail: user }));
+  if (creating) return;
+  if (user) showApp(user);
+  else { $("app").hidden = true; $("login").hidden = false; setupLogin(); }
 });
 
-$("login-btn").onclick = async () => {
+const doLogin = async () => {
+  const pin = $("pin").value.trim();
+  const email = (store.get("ms_email") || $("email").value).trim();
   $("login-error").textContent = "";
+  if (!email) { $("login-error").textContent = "Enter shop email."; return; }
+  if (!/^\d{6}$/.test(pin)) { $("login-error").textContent = "Enter 6 digits."; return; }
   try {
-    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    await signInWithEmailAndPassword(auth, email, pin);
   } catch (e) {
-    $("login-error").textContent = "Wrong email or password. Try again.";
+    $("login-error").textContent = e.code === "auth/too-many-requests"
+      ? "Too many tries. Wait a few minutes." : "Wrong code. Try again.";
+    $("pin").value = "";
   }
+};
+$("login-btn").onclick = doLogin;
+$("pin").addEventListener("input", () => {
+  if ($("pin").value.length === 6 && (store.get("ms_email") || $("email").value)) doLogin();
+});
+
+$("forgot").onclick = async () => {
+  const email = (store.get("ms_email") || $("email").value).trim();
+  if (!email) { $("login-error").textContent = "Enter shop email first."; $("email").hidden = false; return; }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(email) + '. Open it and set a new 6-digit code.</span>';
+  } catch (e) {
+    $("login-error").textContent = "Couldn't send link. Check the email.";
+  }
+};
+
+$("switch").onclick = () => { store.del("ms_email"); store.del("ms_shop"); setupLogin(); };
+$("new-shop").onclick = () => { $("create-error").textContent = ""; view("v-create"); };
+$("back-login").onclick = setupLogin;
+
+$("create-btn").onclick = async () => {
+  const d = {
+    name: $("c-name").value.trim(),
+    address: $("c-address").value.trim(),
+    phone: $("c-phone").value.trim(),
+    gstin: $("c-gstin").value.trim().toUpperCase(),
+    email: $("c-email").value.trim()
+  };
+  const err = $("create-error");
+  err.textContent = "";
+  if (!d.name) return err.textContent = "Enter shop name.";
+  if (!/^\d{10}$/.test(d.phone)) return err.textContent = "Enter 10-digit mobile number.";
+  if (!/^\S+@\S+\.\S+$/.test(d.email)) return err.textContent = "Enter a valid email.";
+  if (d.gstin && d.gstin.length !== 15) return err.textContent = "GSTIN must be 15 characters.";
+
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+  creating = true;
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, d.email, code);
+    await setDoc(doc(db, "shops", cred.user.uid), { ...d, createdAt: serverTimestamp() });
+    $("new-code").textContent = code;
+    view("v-code");
+  } catch (e) {
+    creating = false;
+    err.textContent = e.code === "auth/email-already-in-use"
+      ? "This email already has a shop. Use Forgot code." : "Couldn't create shop. Try again.";
+  }
+};
+
+$("code-done").onclick = () => {
+  creating = false;
+  $("new-code").textContent = "";
+  showApp(auth.currentUser);
 };
 
 $("logout-btn").onclick = () => signOut(auth);
