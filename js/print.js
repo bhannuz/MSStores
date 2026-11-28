@@ -55,3 +55,9 @@ th{background:#eee}
     setTimeout(() => f.remove(), 3000);
   }, 300);
 }
+
+export function billText(b, shop) {
+  return `*${shop.name}*\nBill ${b.no} · ${new Date(b.date).toLocaleDateString("en-GB")}\n` +
+    b.lines.map(l => `${l.name} ${l.qty} ${l.unit} × ${l.price} = ${l.amount}`).join("\n") +
+    `\n*Total: ₹${b.total}*${b.mode === "khata" ? " (on khata)" : ""}\nThank you`;
+}

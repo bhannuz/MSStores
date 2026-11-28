@@ -143,11 +143,12 @@ $("code-done").onclick = () => {
 
 $("logout-btn").onclick = () => signOut(auth);
 
-document.querySelectorAll(".bottomnav button").forEach(b => {
-  b.onclick = () => {
-    const t = b.dataset.tab;
-    document.querySelectorAll(".bottomnav button").forEach(x => x.classList.toggle("active", x === b));
-    document.querySelectorAll(".tab").forEach(x => x.hidden = x.id !== "tab-" + t);
-    document.dispatchEvent(new CustomEvent("tabchange", { detail: t }));
-  };
-});
+function go(t) {
+  document.querySelectorAll(".bottomnav button").forEach(x => x.classList.toggle("active", x.dataset.tab === t));
+  document.querySelectorAll(".tab").forEach(x => x.hidden = x.id !== "tab-" + t);
+  window.scrollTo(0, 0);
+  document.dispatchEvent(new CustomEvent("tabchange", { detail: t }));
+}
+document.querySelectorAll(".bottomnav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+document.addEventListener("goto", e => go(e.detail));
+document.addEventListener("signedin", () => go("home"));

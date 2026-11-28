@@ -15,6 +15,7 @@ let products = [], cart = [], unsub = null, q = "", last = null, saving = false;
 function build() {
   root.innerHTML = `
   <div id="b-main">
+    <button id="b-back" class="btn ghost" style="margin-bottom:6px">← Home</button>
     <div class="card">
       <div class="two"><input id="b-cname" placeholder="Customer name"><input id="b-cphone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile"></div>
       <input id="b-caddr" placeholder="Address (optional)">
@@ -39,6 +40,7 @@ function build() {
     <button id="b-print" class="btn primary big">Print bill</button>
     <button id="b-wa" class="btn big">Send on WhatsApp</button>
     <button id="b-new" class="btn ghost big">New bill</button>
+    <button id="b-home" class="btn ghost big">Back to home</button>
   </div>`;
 
   $("b-search").oninput = e => { q = e.target.value.toLowerCase(); renderTiles(); };
@@ -71,6 +73,8 @@ function build() {
   $("b-print").onclick = () => printBill(last, state.shop);
   $("b-wa").onclick = whatsapp;
   $("b-new").onclick = newBill;
+  $("b-back").onclick = () => document.dispatchEvent(new CustomEvent("goto", { detail: "home" }));
+  $("b-home").onclick = () => { newBill(); document.dispatchEvent(new CustomEvent("goto", { detail: "home" })); };
   renderTiles();
   renderCart();
 }
@@ -172,6 +176,7 @@ function start() {
   });
 }
 
+document.addEventListener("tabchange", e => { if (e.detail === "bill" && last) newBill(); });
 document.addEventListener("signedin", start);
 if (state.uid) start();
 onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); unsub = null; products = []; cart = []; } });
