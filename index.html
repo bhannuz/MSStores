@@ -50,22 +50,24 @@
   </header>
 
   <main>
-    <div id="tab-bill" class="tab"></div>
-    <div id="tab-khata" class="tab" hidden><div class="card"><h2>Khata</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-home" class="tab"></div>
+    <div id="tab-bill" class="tab" hidden></div>
     <div id="tab-stock" class="tab" hidden></div>
-    <div id="tab-report" class="tab" hidden><div class="card"><h2>Report</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-khata" class="tab" hidden><div class="card"><h2>Khata</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-more" class="tab" hidden><div class="card"><h2>More</h2><p class="muted">Coming next.</p></div></div>
   </main>
 
   <nav class="bottomnav">
-    <button data-tab="bill" class="active">🧾<span>Bill</span></button>
+    <button data-tab="home" class="active">🏠<span>Home</span></button>
+    <button data-tab="stock">📦<span>Items</span></button>
     <button data-tab="khata">📒<span>Khata</span></button>
-    <button data-tab="stock">📦<span>Stock</span></button>
-    <button data-tab="report">📊<span>Report</span></button>
+    <button data-tab="more">☰<span>More</span></button>
   </nav>
 </section>
 
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/stock.js"></script>
 <script type="module" src="js/billing.js"></script>
+<script type="module" src="js/home.js"></script>
 </body>
 </html>
