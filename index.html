@@ -9,26 +9,51 @@
 <body>
 
 <section id="login">
-  <div class="card login-card">
-    <h1>Mudhelli Sunil Agencies</h1>
-    <p class="muted">Sign in to continue</p>
-    <input id="email" type="email" placeholder="name@shop.com" autocomplete="username">
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+  <div class="card login-card" id="v-login">
+    <h1 id="login-title">Welcome</h1>
+    <p class="muted" id="login-sub">Enter your 6-digit code</p>
+    <input id="email" type="email" placeholder="Shop email" autocomplete="username" hidden>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••••" autocomplete="current-password" class="pin">
     <p id="login-error" class="error"></p>
-    <button id="login-btn" class="btn primary big">Sign in</button>
+    <button id="login-btn" class="btn primary big">Open</button>
+    <div class="links">
+      <a id="forgot">Forgot code?</a>
+      <a id="switch">Use another shop</a>
+      <a id="new-shop">Create new shop</a>
+    </div>
+  </div>
+
+  <div class="card login-card" id="v-create" hidden>
+    <h1>Create your shop</h1>
+    <p class="muted">These details print on every bill.</p>
+    <input id="c-name" placeholder="Shop name">
+    <input id="c-address" placeholder="Address">
+    <input id="c-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number">
+    <input id="c-gstin" placeholder="GSTIN (optional)" maxlength="15">
+    <input id="c-email" type="email" placeholder="Email (for code reset link)">
+    <p id="create-error" class="error"></p>
+    <button id="create-btn" class="btn primary big">Create shop</button>
+    <div class="links"><a id="back-login">Back</a></div>
+  </div>
+
+  <div class="card login-card" id="v-code" hidden>
+    <h1>Your shop code</h1>
+    <p class="muted">Write it down. You need it to open the app.</p>
+    <div id="new-code" class="code-big"></div>
+    <button id="code-done" class="btn primary big">Continue</button>
   </div>
 </section>
 
 <section id="app" hidden>
   <header class="topbar">
-    <span class="brand">MS Stores</span>
+    <span class="brand" id="shop-name">My shop</span>
     <button id="logout-btn" class="btn ghost">Sign out</button>
   </header>
 
   <main>
     <div id="tab-bill" class="tab"><div class="card"><h2>New bill</h2><p class="muted">Billing screen comes in the next file.</p></div></div>
     <div id="tab-khata" class="tab" hidden><div class="card"><h2>Khata</h2><p class="muted">Coming next.</p></div></div>
-    <div id="tab-stock" class="tab" hidden><div class="card"><h2>Stock</h2><p class="muted">Coming next.</p></div></div>
+    <div id="tab-stock" class="tab" hidden></div>
     <div id="tab-report" class="tab" hidden><div class="card"><h2>Report</h2><p class="muted">Coming next.</p></div></div>
   </main>
 
@@ -41,5 +66,6 @@
 </section>
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/stock.js"></script>
 </body>
 </html>
