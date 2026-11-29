@@ -20,6 +20,11 @@
 <link rel="manifest" href="manifest.json">
 
 <link rel="stylesheet" href="css/style.css">
+<script>
+function __fail(t){var d=document.getElementById("failbar");if(!d){d=document.createElement("div");d.id="failbar";d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99;background:#dc2626;color:#fff;padding:10px 14px;font:14px system-ui";document.body.appendChild(d);}d.textContent="Problem: "+t+" - upload all files and refresh.";}
+window.addEventListener("error",function(e){__fail((e.message||"a file did not load")+(e.filename?" ("+e.filename.split("/").slice(-1)[0]+")":""));});
+</script>
+
 </head>
 <body>
 
@@ -80,10 +85,10 @@
   </nav>
 </section>
 
-<script type="module" src="js/app.js"></script>
-<script type="module" src="js/stock.js"></script>
-<script type="module" src="js/billing.js"></script>
-<script type="module" src="js/home.js"></script>
-<script type="module" src="js/customers.js"></script>
+<script type="module" src="js/app.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/stock.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/billing.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/home.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/customers.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 </body>
 </html>
