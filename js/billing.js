@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
-import { printBill } from "./print.js";
+import { printBill, billText, fmtQty } from "./print.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -51,7 +51,7 @@ function build() {
     const p = products.find(x => x.id === t.dataset.id);
     const line = cart.find(l => l.id === p.id);
     if (line) line.qty = r2(line.qty + 1);
-    else cart.push({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: 1 });
+    else cart.push({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: 1, du: p.unit });
     renderCart();
   };
   $("b-cart").oninput = e => {
@@ -59,15 +59,34 @@ function build() {
     if (!row) return;
     const l = cart[+row.dataset.i];
     const v = parseFloat(e.target.value) || 0;
-    if (e.target.classList.contains("q")) l.qty = v;
+    if (e.target.classList.contains("q")) l.qty = fromDisp(l, v);
     if (e.target.classList.contains("p")) l.price = v;
     row.querySelector(".amt").textContent = rupee(l.qty * l.price);
     updateTotal();
   };
+  $("b-cart").onchange = e => {
+    const row = e.target.closest("[data-i]");
+    if (!row) return;
+    const l = cart[+row.dataset.i];
+    if (e.target.classList.contains("wsel")) {
+      if (e.target.value === "other") l.custom = true;
+      else { l.custom = false; l.qty = parseFloat(e.target.value); l.du = l.qty < 1 ? small(l.unit) : l.unit; }
+      renderCart();
+    } else if (e.target.classList.contains("du")) {
+      l.du = e.target.value;
+      row.querySelector(".q").value = toDisp(l);
+    }
+  };
   $("b-cart").onclick = e => {
-    if (!e.target.classList.contains("x")) return;
-    cart.splice(+e.target.closest("[data-i]").dataset.i, 1);
-    renderCart();
+    const row = e.target.closest("[data-i]");
+    if (!row) return;
+    const l = cart[+row.dataset.i];
+    if (e.target.classList.contains("x")) { cart.splice(+row.dataset.i, 1); renderCart(); }
+    else if (e.target.classList.contains("chip")) {
+      l.qty = parseFloat(e.target.dataset.q);
+      l.du = l.qty < 1 ? small(l.unit) : l.unit;
+      renderCart();
+    }
   };
   $("b-cphone").oninput = e => {
     const v = e.target.value.trim();
@@ -118,18 +137,32 @@ function renderTiles() {
     : `<p class="muted" style="grid-column:1/-1;margin:8px 0 0">${products.length ? "No match." : "Add items in the Stock tab first."}</p>`;
 }
 
+const isW = u => u === "kg" || u === "L";
+const small = u => u === "kg" ? "g" : "ml";
+const toDisp = l => (isW(l.unit) && l.du === small(l.unit)) ? Math.round(l.qty * 1000 * 1000) / 1000 : l.qty;
+const fromDisp = (l, v) => Math.round(((isW(l.unit) && l.du === small(l.unit)) ? v / 1000 : v) * 10000) / 10000;
+const CHIPS = { kg: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10], L: [0.05, 0.1, 0.25, 0.5, 1, 2, 5] };
+
 function renderCart() {
-  $("b-cart").innerHTML = cart.length ? cart.map((l, i) => `
+  $("b-cart").innerHTML = cart.length ? cart.map((l, i) => {
+    const w = isW(l.unit);
+    const sm = small(l.unit);
+    const cur = w ? CHIPS[l.unit].find(q => Math.abs(q - l.qty) < 1e-9) : undefined;
+    const other = w && (l.custom || cur === undefined);
+    return `
     <div class="line" data-i="${i}">
-      <div><b>${esc(l.name)}</b> <span class="muted">${esc(l.unit)}</span></div>
+      <div><b>${esc(l.name)}</b> <span class="muted">₹ per ${esc(l.unit)}</span></div>
       <div class="lc">
-        <input class="q" type="number" inputmode="decimal" step="any" value="${l.qty}">
+        ${w ? `<select class="wsel">${CHIPS[l.unit].map(q => `<option value="${q}"${!other && q === cur ? " selected" : ""}>${fmtQty(q, l.unit)}</option>`).join("")}<option value="other"${other ? " selected" : ""}>Other…</option></select>` : ""}
+        <input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}"${w && !other ? " hidden" : ""}>
+        ${w ? (other ? `<select class="du"><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option></select>` : "") : `<span class="muted" style="margin:0">${esc(l.unit)}</span>`}
         <span>×</span>
         <input class="p" type="number" inputmode="decimal" step="any" value="${l.price}">
         <b class="amt">${rupee(l.qty * l.price)}</b>
         <button class="x btn ghost" aria-label="Remove">✕</button>
       </div>
-    </div>`).join("") : `<p class="muted" style="margin:0">Tap items above to add to the bill.</p>`;
+    </div>`;
+  }).join("") : `<p class="muted" style="margin:0">Tap items above to add to the bill.</p>`;
   updateTotal();
 }
 
@@ -140,7 +173,7 @@ async function save(mode) {
   if (saving) return;
   const err = $("b-err");
   err.textContent = "";
-  const lines = cart.filter(l => l.qty > 0).map(l => ({ ...l, amount: r2(l.qty * l.price) }));
+  const lines = cart.filter(l => l.qty > 0).map(l => { const { du, custom, ...x } = l; return { ...x, amount: r2(l.qty * l.price) }; });
   if (!lines.length) return err.textContent = "Add at least one item.";
   const customer = { name: $("b-cname").value.trim(), phone: $("b-cphone").value.trim(), address: $("b-caddr").value.trim() };
   if (mode === "khata" && (!customer.name || !/^\d{10}$/.test(customer.phone)))
@@ -180,12 +213,9 @@ async function save(mode) {
 }
 
 function whatsapp() {
-  const s = state.shop, b = last;
-  const text = `*${s.name}*\nBill ${b.no} · ${new Date(b.date).toLocaleDateString("en-GB")}\n` +
-    b.lines.map(l => `${l.name} ${l.qty} ${l.unit} × ${l.price} = ${l.amount}`).join("\n") +
-    `\n*Total: ₹${b.total}*${b.mode === "khata" ? " (on khata)" : ""}\nThank you`;
+  const b = last;
   const ph = /^\d{10}$/.test(b.customer.phone) ? "91" + b.customer.phone : "";
-  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, "_blank");
+  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(billText(b, state.shop))}`, "_blank");
 }
 
 function newBill() {
