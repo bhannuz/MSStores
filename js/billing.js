@@ -2,7 +2,7 @@ import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
 import { printBill, billText, fmtQty } from "./print.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, onSnapshot, runTransaction, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const root = document.getElementById("tab-bill");
 const $ = id => document.getElementById(id);
@@ -219,6 +219,7 @@ async function save() {
       const cust = custRef ? await tx.get(custRef) : null;
       const n = (c.exists() ? c.data().bill : 0) + 1;
       tx.set(counterRef, { bill: n });
+      tx.update(doc(db, "shops", uid), { billCount: increment(1), lastBillAt: date });
       prods.forEach((p, i) => { if (p.exists()) tx.update(p.ref, { stock: Math.round((p.data().stock - lines[i].qty) * 1000) / 1000 }); });
       if (custRef) tx.set(custRef, { ...customer, balance: r2((cust.exists() ? cust.data().balance || 0 : 0) + bal), updatedAt: serverTimestamp() }, { merge: true });
       tx.set(billRef, { no: n, date, customer, lines, total: t, paid, balance: bal, mode, createdAt: serverTimestamp() });

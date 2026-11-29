@@ -11,6 +11,7 @@ const store = {
 };
 
 let creating = false;
+let notice = "";
 export const state = { uid: null, shop: null };
 
 function view(id) {
@@ -23,7 +24,8 @@ function setupLogin() {
   $("login-title").textContent = shopName || "Welcome";
   $("forgot").hidden = false;
   $("switch").hidden = !email;
-  $("login-error").textContent = "";
+  $("login-error").textContent = notice;
+  notice = "";
   $("pin").value = "";
   view("v-login");
 }
@@ -35,6 +37,11 @@ function maskEmail(e) {
 
 async function showApp(user) {
   const snap = await getDoc(doc(db, "shops", user.uid));
+  if (snap.exists() && snap.data().blocked) {
+    notice = "Your account is blocked. Contact admin.";
+    await signOut(auth);
+    return;
+  }
   state.uid = user.uid;
   state.shop = snap.exists() ? snap.data() : { name: "My shop" };
   store.set("ms_email", user.email);

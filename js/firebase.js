@@ -11,7 +11,7 @@ const firebaseConfig = {
   appId: "1:383219063052:web:3d5ffc1691d1a3a2371129"
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 enableIndexedDbPersistence(db).catch(() => {});
