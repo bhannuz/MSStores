@@ -4,7 +4,7 @@ const fmt = n => Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, m
 export function printBill(b, shop) {
   const ds = new Date(b.date).toLocaleDateString("en-GB");
   const c = b.customer || {};
-  const rows = b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="r">${l.qty} ${esc(l.unit)}</td><td class="r">${fmt(l.price)}</td><td class="r">${fmt(l.amount)}</td></tr>`).join("");
+  const rows = b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="r">${esc(fmtQty(l.qty, l.unit))}</td><td class="r">${fmt(l.price)}/${esc(l.unit)}</td><td class="r">${fmt(l.amount)}</td></tr>`).join("");
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Bill ${b.no}</title>
 <style>
 @page{size:A4;margin:12mm}
@@ -58,6 +58,12 @@ th{background:#eee}
 
 export function billText(b, shop) {
   return `*${shop.name}*\nBill ${b.no} · ${new Date(b.date).toLocaleDateString("en-GB")}\n` +
-    b.lines.map(l => `${l.name} ${l.qty} ${l.unit} × ${l.price} = ${l.amount}`).join("\n") +
+    b.lines.map(l => `${l.name} ${fmtQty(l.qty, l.unit)} × ₹${l.price}/${l.unit} = ₹${l.amount}`).join("\n") +
     `\n*Total: ₹${b.total}*${b.mode === "khata" ? " (on khata)" : ""}\nThank you`;
+}
+
+export function fmtQty(q, u) {
+  if (u === "kg" && q < 1) return `${Math.round(q * 1000)} g`;
+  if (u === "L" && q < 1) return `${Math.round(q * 1000)} ml`;
+  return `${Math.round(q * 1000) / 1000} ${u}`;
 }
