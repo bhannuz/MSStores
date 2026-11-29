@@ -105,3 +105,19 @@ main{padding-bottom:150px}
 .rt .r{text-align:right}
 .rwrap{overflow-x:auto}
 @media (min-width:900px){#h-list{display:block}}
+#b-tiles{display:block;max-height:200px;overflow:auto;margin-top:4px}
+.irow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.irow:last-child{border-bottom:none}
+.irow b{font-weight:600}
+.irow span{color:var(--muted);font-size:13px;white-space:nowrap}
+.irow i{font-style:normal}
+.lowtxt{color:var(--bad);font-weight:600}
+.irow:active{background:#e8eefc}
+#tab-bill .card{padding:10px 12px}
+#tab-bill input,#tab-bill select{padding:10px;margin:4px 0}
+#tab-bill .line{padding:6px 0}
+#tab-bill .lc input{padding:8px;width:70px;margin:0}
+#tab-bill .totalrow{margin:8px 0 2px}
+#tab-bill .totalrow b{font-size:22px}
+#tab-bill .btn.big{padding:12px;font-size:16px;margin-top:6px}
+#tab-bill .recvrow input{font-size:18px}
