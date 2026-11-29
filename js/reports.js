@@ -19,7 +19,7 @@ function build() {
     <select id="r-type">
       <option value="stock">Stock left (all items)</option>
       <option value="low">Low stock only</option>
-      <option value="owe">Customers who owe money</option>
+      <option value="owe">Customers with due</option>
       <option value="sold">Products sold</option>
     </select>
     <select id="r-period" hidden>
@@ -55,10 +55,10 @@ async function run() {
     csvRows = [["Item", "Stock", "Unit", "Price"], ...list.map(p => [p.name, p.stock, p.unit, p.price])];
   } else if (type === "owe") {
     const list = customers.filter(c => (c.balance || 0) > 0).sort((a, b) => b.balance - a.balance);
-    sum.textContent = `${list.length} customers owe · total ${rupee(list.reduce((s, c) => s + c.balance, 0))}`;
-    out.innerHTML = list.length ? table(["Customer", "Mobile", "Owes"], list.map(c => tr([esc(c.name), esc(c.phone), rupee(c.balance)]))) : `<p class="muted">No one owes money.</p>`;
-    csvName = "customers-owe";
-    csvRows = [["Customer", "Mobile", "Owes"], ...list.map(c => [c.name, c.phone, c.balance])];
+    sum.textContent = `${list.length} customers with due · total ${rupee(list.reduce((s, c) => s + c.balance, 0))}`;
+    out.innerHTML = list.length ? table(["Customer", "Mobile", "Due"], list.map(c => tr([esc(c.name), esc(c.phone), rupee(c.balance)]))) : `<p class="muted">No customer has any due.</p>`;
+    csvName = "customers-due";
+    csvRows = [["Customer", "Mobile", "Due"], ...list.map(c => [c.name, c.phone, c.balance])];
   } else {
     out.innerHTML = `<p class="muted">Loading…</p>`;
     const col = collection(db, "shops", state.uid, "bills");

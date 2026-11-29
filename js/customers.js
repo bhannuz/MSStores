@@ -70,7 +70,7 @@ function open(c) {
   $("cf-amt").value = "";
   const bal = c ? c.balance || 0 : 0;
   $("cf-pay").hidden = !(c && bal > 0);
-  $("cf-owes").textContent = "Owes " + rupee(bal);
+  $("cf-owes").textContent = "Due " + rupee(bal);
   $("c-form").scrollIntoView({ behavior: "smooth", block: "start" });
   $("cf-name").focus();
 }
@@ -99,7 +99,7 @@ async function receive() {
   const err = $("cf-err");
   err.textContent = "";
   if (!editing || isNaN(amt) || amt <= 0) return err.textContent = "Enter amount received.";
-  if (amt > (editing.balance || 0)) return err.textContent = "That is more than the amount owed.";
+  if (amt > (editing.balance || 0)) return err.textContent = "That is more than the due amount.";
   try {
     await updateDoc(ref(editing.id), { balance: increment(-amt), updatedAt: serverTimestamp() });
     $("c-msg").textContent = rupee(amt) + " received from " + editing.name;
@@ -172,12 +172,12 @@ function render() {
   const el = $("c-list");
   if (!el) return;
   const owed = list.reduce((s, c) => s + Math.max(c.balance || 0, 0), 0);
-  if ($("c-form").hidden) $("c-msg").textContent = `${list.length} customers` + (owed ? ` · to collect ${rupee(owed)}` : "");
+  if ($("c-form").hidden) $("c-msg").textContent = `${list.length} customers` + (owed ? ` · total due ${rupee(owed)}` : "");
   const rows = list.filter(c => (c.name + c.phone).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = rows.length ? rows.map(c => `
     <div class="item" data-id="${esc(c.id)}">
       <div><b>${esc(c.name)}</b><div class="muted" style="margin:0;font-size:13px">${esc(c.phone)}</div></div>
-      ${(c.balance || 0) > 0 ? `<div class="low">Owes ${rupee(c.balance)}</div>` : ""}
+      ${(c.balance || 0) > 0 ? `<div class="low">Due ${rupee(c.balance)}</div>` : ""}
     </div>`).join("") : `<p class="muted" style="text-align:center;margin-top:24px">No customers yet. Tap "+ Add customer".</p>`;
 }
 

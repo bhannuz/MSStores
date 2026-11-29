@@ -136,8 +136,8 @@ function suggest() {
 function renderTiles() {
   const list = products.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40);
   $("b-tiles").innerHTML = list.length ? list.map(p => `
-    <div class="tile" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span>₹${p.price} / ${esc(p.unit)}</span></div>`).join("")
-    : `<p class="muted" style="grid-column:1/-1;margin:8px 0 0">${products.length ? "No match." : "Add items in the Stock tab first."}</p>`;
+    <div class="irow" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span>₹${p.price}/${esc(p.unit)} · <i class="${p.stock <= 5 ? "lowtxt" : ""}">${esc(fmtQty(p.stock, p.unit))}</i></span></div>`).join("")
+    : `<p class="muted" style="margin:8px 0 0">${products.length ? "No match." : "Add items in the Items tab first."}</p>`;
 }
 
 const isW = u => u === "kg" || u === "L";
