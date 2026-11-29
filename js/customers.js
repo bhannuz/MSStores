@@ -1,5 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
+import { readTable, saveFile } from "./importer.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, doc, onSnapshot, setDoc, updateDoc, increment, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -21,7 +22,7 @@ function build() {
       <button id="c-up" class="btn">Upload Excel / CSV</button>
       <a id="c-tpl" class="lnk">Download template</a>
     </div>
-    <input id="c-file" type="file" accept=".csv,.xlsx,.xls" hidden>
+    <input id="c-file" type="file" class="vh">
     <p id="c-msg" class="muted" style="margin:10px 0 0"></p>
   </div>
   <div id="c-form" class="card" hidden style="margin-top:10px">
@@ -109,10 +110,7 @@ async function receive() {
 function downloadTemplate(e) {
   e.preventDefault();
   const csv = "Name,Phone,Address,Balance\nRamesh,9876543210,Shanti Nagar,500\nLakshmi Stores,9123456780,Main Road,0\n";
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  a.download = "customers-template.csv";
-  a.click();
+  saveFile("customers-template.csv", csv);
 }
 
 async function loadXlsx() {
@@ -127,14 +125,12 @@ async function loadXlsx() {
 
 async function importFile(e) {
   const file = e.target.files[0];
-  e.target.value = "";
   if (!file) return;
   const msg = $("c-msg");
   msg.textContent = "Reading file…";
   try {
-    await loadXlsx();
-    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+    const rows = await readTable(file);
+    e.target.value = "";
     const pick = (r, names) => {
       for (const k of Object.keys(r)) if (names.includes(k.toLowerCase().replace(/[^a-z]/g, ""))) return r[k];
       return "";
@@ -161,7 +157,8 @@ async function importFile(e) {
     }
     msg.textContent = `Imported ${good.length} customers` + (skipped ? `, skipped ${skipped} rows without name or valid 10-digit mobile` : "");
   } catch (err) {
-    msg.textContent = "Couldn't read this file. Use the template.";
+    e.target.value = "";
+    msg.textContent = "Couldn't upload: " + (err.code || err.message);
   }
 }
 

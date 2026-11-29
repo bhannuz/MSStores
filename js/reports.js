@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
 import { fmtQty } from "./print.js";
+import { saveFile } from "./importer.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, query, where, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -49,8 +50,8 @@ async function run() {
     let list = [...products].sort((a, b) => a.name.localeCompare(b.name));
     const low = list.filter(p => p.stock <= LOW);
     if (type === "low") list = low;
-    sum.textContent = `${products.length} items · ${low.length} low stock`;
-    out.innerHTML = list.length ? table(["Item", "Stock left", "Price"], list.map(p => tr([esc(p.name), esc(fmtQty(p.stock, p.unit)), `₹${p.price}/${esc(p.unit)}`], p.stock <= LOW ? "low" : ""))) : `<p class="muted">Nothing to show.</p>`;
+    sum.textContent = `${products.length} items · ${low.length} low stock` + (list.length > 300 ? " · showing first 300, download for all" : "");
+    out.innerHTML = list.length ? table(["Item", "Stock left", "Price"], list.slice(0, 300).map(p => tr([esc(p.name), esc(fmtQty(p.stock, p.unit)), `₹${p.price}/${esc(p.unit)}`], p.stock <= LOW ? "low" : ""))) : `<p class="muted">Nothing to show.</p>`;
     csvName = type === "low" ? "low-stock" : "stock";
     csvRows = [["Item", "Stock", "Unit", "Price"], ...list.map(p => [p.name, p.stock, p.unit, p.price])];
   } else if (type === "owe") {
@@ -89,10 +90,7 @@ async function run() {
 
 function download() {
   const csv = csvRows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
-  a.download = csvName + ".csv";
-  a.click();
+  saveFile(csvName + ".csv", csv);
 }
 
 function start() {

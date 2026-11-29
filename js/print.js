@@ -15,8 +15,9 @@ h1{font-size:22px;margin:0 0 4px}
 .head>div{width:50%;line-height:1.5}
 .right{text-align:right}
 table{width:100%;border-collapse:collapse;margin-top:12px}
-th,td{border:1px solid #444;padding:6px 8px;text-align:left}
-th{background:#eee}
+th,td{padding:5px 8px;text-align:left}
+th{border-top:1px solid #111;border-bottom:1px solid #111}
+table{border-bottom:1px solid #111}
 .r{text-align:right}
 .total{display:flex;justify-content:flex-end;font-size:17px;font-weight:bold;margin-top:10px}
 .foot{margin-top:24px;display:flex;justify-content:space-between;font-size:12px}

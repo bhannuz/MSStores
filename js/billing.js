@@ -24,7 +24,7 @@ function build() {
       <input id="b-caddr" placeholder="Address (optional)">
     </div>
     <div class="card" style="margin-top:10px">
-      <input id="b-search" placeholder="Search item">
+      <input id="b-search" autocomplete="off" placeholder="Search item (type name)">
       <div id="b-tiles" class="tiles"></div>
     </div>
     <div class="card" style="margin-top:10px">
@@ -55,6 +55,7 @@ function build() {
     if (line) line.qty = r2(line.qty + 1);
     else cart.push({ id: p.id, name: p.name, unit: p.unit, price: p.price, qty: 1, du: p.unit });
     renderCart();
+    $("b-search").value = ""; q = ""; renderTiles(); $("b-search").focus();
   };
   $("b-cart").oninput = e => {
     const row = e.target.closest("[data-i]");
@@ -137,10 +138,17 @@ function suggest() {
 }
 
 function renderTiles() {
-  const list = products.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40);
-  $("b-tiles").innerHTML = list.length ? list.map(p => `
+  const box = $("b-tiles");
+  if (!q) { box.innerHTML = ""; box.hidden = true; return; }
+  box.hidden = false;
+  const list = products.filter(p => p.name.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const x = a.name.toLowerCase().startsWith(q), y = b.name.toLowerCase().startsWith(q);
+      return x === y ? a.name.localeCompare(b.name) : x ? -1 : 1;
+    }).slice(0, 8);
+  box.innerHTML = list.length ? list.map(p => `
     <div class="irow" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span>₹${p.price}/${esc(p.unit)} · <i class="${p.stock <= 5 ? "lowtxt" : ""}">${esc(fmtQty(p.stock, p.unit))}</i></span></div>`).join("")
-    : `<p class="muted" style="margin:8px 0 0">${products.length ? "No match." : "Add items in the Items tab first."}</p>`;
+    : `<p class="muted" style="margin:8px 0 0">No item found.</p>`;
 }
 
 const isW = u => u === "kg" || u === "L";
