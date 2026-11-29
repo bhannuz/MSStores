@@ -16,8 +16,9 @@ function build() {
   root.innerHTML = `
   <div id="b-main">
     <button id="b-back" class="btn ghost" style="margin-bottom:6px">← Home</button>
-    <div class="card">
-      <div class="two"><input id="b-cname" placeholder="Customer name"><input id="b-cphone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile"></div>
+    <div class="card cust">
+      <div class="two"><input id="b-cname" autocomplete="off" placeholder="Customer name"><input id="b-cphone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile"></div>
+      <div id="b-sug" class="sug" hidden></div>
       <input id="b-caddr" placeholder="Address (optional)">
     </div>
     <div class="card" style="margin-top:10px">
@@ -73,6 +74,17 @@ function build() {
     const c = /^\d{10}$/.test(v) && customers.find(x => x.id === v);
     if (c) { if (!$("b-cname").value) $("b-cname").value = c.name; if (!$("b-caddr").value) $("b-caddr").value = c.address || ""; }
   };
+  $("b-cname").oninput = suggest;
+  $("b-cname").onfocus = suggest;
+  $("b-sug").onclick = e => {
+    const r = e.target.closest("[data-id]");
+    const c = r && customers.find(x => x.id === r.dataset.id);
+    if (!c) return;
+    $("b-cname").value = c.name;
+    $("b-cphone").value = c.phone;
+    $("b-caddr").value = c.address || "";
+    $("b-sug").hidden = true;
+  };
   $("b-cash").onclick = () => save("cash");
   $("b-khata").onclick = () => save("khata");
   $("b-print").onclick = () => printBill(last, state.shop);
@@ -82,6 +94,21 @@ function build() {
   $("b-home").onclick = () => { newBill(); document.dispatchEvent(new CustomEvent("goto", { detail: "home" })); };
   renderTiles();
   renderCart();
+}
+
+function suggest() {
+  const box = $("b-sug");
+  const v = $("b-cname").value.trim().toLowerCase();
+  if (!v) { box.hidden = true; return; }
+  const m = customers
+    .filter(c => v.length === 1 ? c.name.toLowerCase().startsWith(v) : (c.name.toLowerCase().includes(v) || c.phone.includes(v)))
+    .sort((a, b) => {
+      const x = a.name.toLowerCase().startsWith(v), y = b.name.toLowerCase().startsWith(v);
+      return x === y ? a.name.localeCompare(b.name) : x ? -1 : 1;
+    }).slice(0, 8);
+  if (!m.length) { box.hidden = true; return; }
+  box.innerHTML = m.map(c => `<div class="sg" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.phone)}${c.address ? " · " + esc(c.address) : ""}</span></div>`).join("");
+  box.hidden = false;
 }
 
 function renderTiles() {
@@ -186,6 +213,7 @@ function start() {
 }
 
 document.addEventListener("tabchange", e => { if (e.detail === "bill" && last) newBill(); });
+document.addEventListener("click", e => { const b = $("b-sug"); if (b && !e.target.closest(".cust")) b.hidden = true; });
 document.addEventListener("signedin", start);
 if (state.uid) start();
 onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); if (unsub2) unsub2(); unsub = unsub2 = null; products = []; customers = []; cart = []; } });
