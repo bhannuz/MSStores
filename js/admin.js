@@ -25,25 +25,56 @@ function status(s) {
 }
 
 /* ---------- login ---------- */
+const ls = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} }
+};
+const mask = e => e.replace(/^(.{2}).*(@.*)$/, "$1***$2");
+
 function loginView() {
+  const saved = ls.get("adm_email");
   root.innerHTML = `
   <div style="display:flex;justify-content:center;padding:40px 16px">
     <div class="card login-card" style="width:100%">
       <div class="appname">NaDukaan admin</div>
-      <input id="a-email" type="email" placeholder="Admin email" autocomplete="username">
-      <input id="a-pass" type="password" placeholder="Password" autocomplete="current-password">
+      ${saved ? `<p class="muted" style="text-align:center;margin:0 0 8px">${esc(mask(saved))}</p>` : `<input id="a-email" type="email" placeholder="Admin email" autocomplete="username">`}
+      <input id="a-pass" type="password" placeholder="Admin code or password" autocomplete="current-password" class="pin">
       <p id="a-err" class="error">${esc(notice)}</p>
-      <button id="a-login" class="btn primary big">Sign in</button>
+      <button id="a-login" class="btn primary big">Open</button>
+      <div class="links"><a id="a-forgot">Forgot code?</a>${saved ? `<a id="a-switch">Use another email</a>` : ""}</div>
     </div>
   </div>`;
   notice = "";
+  const getEmail = () => (saved || ($("a-email") ? $("a-email").value : "")).trim();
   const go = async () => {
-    $("a-err").textContent = "";
-    try { await signInWithEmailAndPassword(auth, $("a-email").value.trim(), $("a-pass").value); }
-    catch (e) { $("a-err").textContent = "Wrong email or password."; }
+    const err = $("a-err");
+    err.className = "error"; err.textContent = "";
+    const email = getEmail(), code = $("a-pass").value;
+    if (!email) { err.textContent = "Enter admin email."; return; }
+    if (code.length < 6) { err.textContent = "Enter your admin code."; return; }
+    try {
+      await signInWithEmailAndPassword(auth, email, code);
+      ls.set("adm_email", email);
+    } catch (e) {
+      err.textContent = e.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes." : "Wrong code. Try again.";
+      $("a-pass").value = "";
+    }
   };
   $("a-login").onclick = go;
   $("a-pass").onkeydown = e => { if (e.key === "Enter") go(); };
+  $("a-forgot").onclick = async () => {
+    const email = getEmail() || (prompt("Enter your admin email") || "").trim();
+    const err = $("a-err");
+    if (!email) return;
+    try {
+      await sendPasswordResetEmail(auth, email);
+      ls.set("adm_email", email);
+      err.className = "ok";
+      err.textContent = "Reset link sent to " + mask(email) + ". Open it and set a new code.";
+    } catch (e) { err.className = "error"; err.textContent = "Couldn't send link. Check the email."; }
+  };
+  if ($("a-switch")) $("a-switch").onclick = () => { ls.del("adm_email"); loginView(); };
 }
 
 /* ---------- dashboard ---------- */
@@ -184,12 +215,14 @@ function download() {
 onAuthStateChanged(auth, async u => {
   if (unsub) { unsub(); unsub = null; }
   if (!u) { shops = []; sel = null; return loginView(); }
-  const a = await getDoc(doc(db, "admins", u.uid));
+  let a;
+  try { a = await getDoc(doc(db, "admins", u.uid)); }
+  catch (e) { notice = "Can't check admin access (" + (e.code || e.message) + "). Publish the latest firestore.rules."; await signOut(auth); return; }
   if (!a.exists()) { notice = "This login is not an admin."; await signOut(auth); return; }
   dashView(u);
   unsub = onSnapshot(collection(db, "shops"), snap => {
     shops = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderStats(); renderTable(); refreshMeta();
     if (sel && !shops.find(x => x.id === sel)) { sel = null; renderDetail(); }
-  }, () => { notice = "Can't read shops. Check the Firestore rules."; });
+  }, () => { if ($("a-table")) $("a-table").innerHTML = `<p class="error" style="margin:0">Can't read shops. Publish the latest firestore.rules.</p>`; });
 });
