@@ -76,12 +76,14 @@ window.addEventListener("error",function(e){__fail((e.message||"a file did not l
     <div id="tab-bill" class="tab" hidden></div>
     <div id="tab-stock" class="tab" hidden></div>
     <div id="tab-customers" class="tab" hidden></div>
+    <div id="tab-reports" class="tab" hidden></div>
   </main>
 
   <nav class="bottomnav">
     <button data-tab="home" class="active">🏠<span>Home</span></button>
     <button data-tab="stock">📦<span>Items</span></button>
     <button data-tab="customers">👥<span>Customers</span></button>
+    <button data-tab="reports">📊<span>Reports</span></button>
   </nav>
 </section>
 
@@ -90,5 +92,6 @@ window.addEventListener("error",function(e){__fail((e.message||"a file did not l
 <script type="module" src="js/billing.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 <script type="module" src="js/home.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 <script type="module" src="js/customers.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/reports.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 </body>
 </html>
