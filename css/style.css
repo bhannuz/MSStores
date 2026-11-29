@@ -71,3 +71,9 @@ main{padding-bottom:150px}
 .appname{text-align:center;font-size:24px;font-weight:700;color:var(--accent);margin-bottom:14px}
 #v-login h1{text-align:center;font-size:18px}
 #v-login .muted{text-align:center}
+.cust{position:relative}
+.sug{position:absolute;left:16px;right:16px;z-index:8;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow:auto}
+.sg{padding:12px 14px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line);cursor:pointer}
+.sg:last-child{border-bottom:none}
+.sg span{color:var(--muted);font-size:13px}
+.sg:active{background:#e8eefc}
