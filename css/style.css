@@ -137,3 +137,7 @@ main{padding-bottom:150px}
 .payrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 #tab-customers .payrow input{flex:1;min-width:120px;margin:0}
 .duetag{color:var(--bad);font-weight:700}
+#s-list .item{padding:8px 12px;margin-top:4px;font-size:14px}
+.isub{color:var(--muted);font-size:13px;white-space:nowrap}
+.isub i{font-style:normal}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
