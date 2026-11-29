@@ -121,3 +121,19 @@ main{padding-bottom:150px}
 #tab-bill .totalrow b{font-size:22px}
 #tab-bill .btn.big{padding:12px;font-size:16px;margin-top:6px}
 #tab-bill .recvrow input{font-size:18px}
+.error:empty{display:none}
+.l1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lamt{display:flex;align-items:center;gap:2px}
+.lamt .amt{font-size:16px}
+.l2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.lab{font-size:12px;color:var(--muted)}
+#tab-bill .l2 input{width:64px;padding:7px 8px;margin:0}
+#tab-bill .l2 select{width:auto;padding:7px 6px;margin:0}
+#tab-bill .l2 .p{width:60px}
+#tab-customers .card{padding:10px 12px}
+#tab-customers input{padding:10px;margin:4px 0}
+#c-form h2{font-size:16px;margin:0 0 4px}
+#c-list .item{padding:9px 12px;margin-top:6px}
+.payrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+#tab-customers .payrow input{flex:1;min-width:120px;margin:0}
+.duetag{color:var(--bad);font-weight:700}
