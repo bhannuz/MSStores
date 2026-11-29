@@ -75,8 +75,11 @@ function build() {
       else { l.custom = false; l.qty = parseFloat(e.target.value); l.du = l.qty < 1 ? small(l.unit) : l.unit; }
       renderCart();
     } else if (e.target.classList.contains("du")) {
+      const v = parseFloat(row.querySelector(".q").value) || 0;
       l.du = e.target.value;
-      row.querySelector(".q").value = toDisp(l);
+      l.qty = fromDisp(l, v);
+      row.querySelector(".amt").textContent = rupee(l.qty * l.price);
+      updateTotal();
     }
   };
   $("b-cart").onclick = e => {
@@ -152,18 +155,15 @@ function renderCart() {
     const sm = small(l.unit);
     const cur = w ? CHIPS[l.unit].find(q => Math.abs(q - l.qty) < 1e-9) : undefined;
     const other = w && (l.custom || cur === undefined);
+    const qty = w
+      ? `<select class="wsel">${CHIPS[l.unit].map(q => `<option value="${q}"${!other && q === cur ? " selected" : ""}>${fmtQty(q, l.unit)}</option>`).join("")}<option value="other"${other ? " selected" : ""}>Type weight…</option></select>` +
+        `<input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}"${other ? "" : " hidden"}>` +
+        (other ? `<select class="du"><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option></select>` : "")
+      : `<input class="q" type="number" inputmode="decimal" step="any" value="${l.qty}"><span class="lab">${esc(l.unit)}</span>`;
     return `
     <div class="line" data-i="${i}">
-      <div><b>${esc(l.name)}</b> <span class="muted">₹ per ${esc(l.unit)}</span></div>
-      <div class="lc">
-        ${w ? `<select class="wsel">${CHIPS[l.unit].map(q => `<option value="${q}"${!other && q === cur ? " selected" : ""}>${fmtQty(q, l.unit)}</option>`).join("")}<option value="other"${other ? " selected" : ""}>Other…</option></select>` : ""}
-        <input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}"${w && !other ? " hidden" : ""}>
-        ${w ? (other ? `<select class="du"><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option></select>` : "") : `<span class="muted" style="margin:0">${esc(l.unit)}</span>`}
-        <span>×</span>
-        <input class="p" type="number" inputmode="decimal" step="any" value="${l.price}">
-        <b class="amt">${rupee(l.qty * l.price)}</b>
-        <button class="x btn ghost" aria-label="Remove">✕</button>
-      </div>
+      <div class="l1"><b>${esc(l.name)}</b><span class="lamt"><b class="amt">${rupee(l.qty * l.price)}</b><button class="x btn ghost" aria-label="Remove">✕</button></span></div>
+      <div class="l2"><span class="lab">Qty</span>${qty}<span class="lab">Rate ₹</span><input class="p" type="number" inputmode="decimal" step="any" value="${l.price}"><span class="lab">/${esc(l.unit)}</span></div>
     </div>`;
   }).join("") : `<p class="muted" style="margin:0">Tap items above to add to the bill.</p>`;
   updateTotal();

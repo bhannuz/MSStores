@@ -26,20 +26,17 @@ function build() {
   </div>
   <div id="c-form" class="card" hidden style="margin-top:10px">
     <h2 id="cf-title">Add customer</h2>
-    <input id="cf-name" placeholder="Customer name">
-    <input id="cf-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number">
+    <div class="two"><input id="cf-name" placeholder="Name"><input id="cf-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile"></div>
     <input id="cf-addr" placeholder="Address (optional)">
     <p id="cf-err" class="error"></p>
-    <div class="row">
+    <div class="row" style="margin-top:6px">
       <button id="cf-save" class="btn primary">Save</button>
       <button id="cf-cancel" class="btn ghost">Cancel</button>
     </div>
-    <div id="cf-pay" hidden style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      <p id="cf-owes" class="muted" style="margin:0 0 6px"></p>
-      <div class="row" style="margin-top:0">
-        <input id="cf-amt" type="number" inputmode="decimal" step="any" placeholder="Amount received ₹" style="flex:1;margin:0">
-        <button id="cf-recv" class="btn">Received money</button>
-      </div>
+    <div id="cf-pay" hidden class="payrow">
+      <span id="cf-owes" class="duetag"></span>
+      <input id="cf-amt" type="number" inputmode="decimal" step="any" placeholder="Amount received ₹">
+      <button id="cf-recv" class="btn">Received money</button>
     </div>
   </div>
   <div id="c-list"></div>`;
