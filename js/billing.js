@@ -12,6 +12,8 @@ const rupee = n => "₹" + r2(n).toLocaleString("en-IN");
 
 let customers = [], unsub2 = null, products = [], cart = [], unsub = null, q = "", last = null, saving = false;
 
+let recvEdited = false;
+
 function build() {
   root.innerHTML = `
   <div id="b-main">
@@ -29,10 +31,10 @@ function build() {
       <div id="b-cart"></div>
       <div class="totalrow"><span>Total</span><b id="b-total">₹0</b></div>
       <p id="b-err" class="error"></p>
-      <div class="two">
-        <button id="b-khata" class="btn big">Put on khata</button>
-        <button id="b-cash" class="btn primary big">Cash received</button>
-      </div>
+      <div class="recvrow"><label for="b-recv">Received ₹</label><input id="b-recv" type="number" inputmode="decimal" step="any"></div>
+      <div id="b-bal" class="muted" style="margin:0 0 10px"></div>
+      <button id="b-save" class="btn primary big">Save bill</button>
+      <button id="b-allk" class="btn big">Put all on khata</button>
     </div>
   </div>
   <div id="b-done" class="card" hidden>
@@ -104,8 +106,9 @@ function build() {
     $("b-caddr").value = c.address || "";
     $("b-sug").hidden = true;
   };
-  $("b-cash").onclick = () => save("cash");
-  $("b-khata").onclick = () => save("khata");
+  $("b-recv").oninput = () => { recvEdited = true; updateBal(); };
+  $("b-save").onclick = () => save();
+  $("b-allk").onclick = () => { $("b-recv").value = 0; recvEdited = true; updateBal(); save(); };
   $("b-print").onclick = () => printBill(last, state.shop);
   $("b-wa").onclick = whatsapp;
   $("b-new").onclick = newBill;
@@ -167,27 +170,40 @@ function renderCart() {
 }
 
 const total = () => r2(cart.reduce((s, l) => s + l.qty * l.price, 0));
-function updateTotal() { $("b-total").textContent = rupee(total()); }
+function updateTotal() {
+  const t = total();
+  $("b-total").textContent = rupee(t);
+  if (!recvEdited) $("b-recv").value = t;
+  updateBal();
+}
+function updateBal() {
+  const t = total(), r = parseFloat($("b-recv").value) || 0, b = r2(t - r);
+  $("b-bal").innerHTML = r > t ? '<span class="error">Received is more than the total</span>' : b > 0 ? `Balance <b>${rupee(b)}</b> goes on khata` : "Fully paid";
+}
 
-async function save(mode) {
+async function save() {
   if (saving) return;
   const err = $("b-err");
   err.textContent = "";
   const lines = cart.filter(l => l.qty > 0).map(l => { const { du, custom, ...x } = l; return { ...x, amount: r2(l.qty * l.price) }; });
   if (!lines.length) return err.textContent = "Add at least one item.";
   const customer = { name: $("b-cname").value.trim(), phone: $("b-cphone").value.trim(), address: $("b-caddr").value.trim() };
+  const t = r2(lines.reduce((s, l) => s + l.amount, 0));
+  const paid = recvEdited ? (parseFloat($("b-recv").value) || 0) : t;
+  if (paid < 0 || paid > t) return err.textContent = "Received amount can't be more than the total.";
+  const bal = r2(t - paid);
+  const mode = bal > 0 ? "khata" : "cash";
   if (mode === "khata" && (!customer.name || !/^\d{10}$/.test(customer.phone)))
-    return err.textContent = "For khata, enter customer name and 10-digit mobile.";
+    return err.textContent = "Balance goes on khata, so enter customer name and 10-digit mobile.";
   if (customer.phone && !/^\d{10}$/.test(customer.phone)) return err.textContent = "Mobile must be 10 digits.";
 
-  const t = r2(lines.reduce((s, l) => s + l.amount, 0));
   const uid = state.uid;
   const counterRef = doc(db, "shops", uid, "meta", "counter");
   const billRef = doc(collection(db, "shops", uid, "bills"));
   const custRef = mode === "khata" ? doc(db, "shops", uid, "customers", customer.phone) : null;
   const date = new Date().toISOString();
   saving = true;
-  $("b-cash").textContent = $("b-khata").textContent = "Saving…";
+  $("b-save").textContent = "Saving…";
   try {
     const no = await runTransaction(db, async tx => {
       const c = await tx.get(counterRef);
@@ -196,20 +212,19 @@ async function save(mode) {
       const n = (c.exists() ? c.data().bill : 0) + 1;
       tx.set(counterRef, { bill: n });
       prods.forEach((p, i) => { if (p.exists()) tx.update(p.ref, { stock: Math.round((p.data().stock - lines[i].qty) * 1000) / 1000 }); });
-      if (custRef) tx.set(custRef, { ...customer, balance: r2((cust.exists() ? cust.data().balance || 0 : 0) + t), updatedAt: serverTimestamp() }, { merge: true });
-      tx.set(billRef, { no: n, date, customer, lines, total: t, mode, createdAt: serverTimestamp() });
+      if (custRef) tx.set(custRef, { ...customer, balance: r2((cust.exists() ? cust.data().balance || 0 : 0) + bal), updatedAt: serverTimestamp() }, { merge: true });
+      tx.set(billRef, { no: n, date, customer, lines, total: t, paid, balance: bal, mode, createdAt: serverTimestamp() });
       return n;
     });
-    last = { no, date, customer, lines, total: t, mode };
-    $("b-doneinfo").textContent = `Bill ${no} · ${rupee(t)} · ${mode === "khata" ? "on khata" : "cash"}`;
+    last = { no, date, customer, lines, total: t, paid, balance: bal, mode };
+    $("b-doneinfo").textContent = `Bill ${no} · ${rupee(t)}` + (bal > 0 ? ` · balance ${rupee(bal)} on khata` : " · paid");
     $("b-main").hidden = true;
     $("b-done").hidden = false;
   } catch (e) {
     err.textContent = "Couldn't save. Check internet and try again.";
   }
   saving = false;
-  $("b-cash").textContent = "Cash received";
-  $("b-khata").textContent = "Put on khata";
+  $("b-save").textContent = "Save bill";
 }
 
 function whatsapp() {
@@ -219,7 +234,7 @@ function whatsapp() {
 }
 
 function newBill() {
-  cart = []; last = null;
+  cart = []; last = null; recvEdited = false;
   ["b-cname", "b-cphone", "b-caddr", "b-search"].forEach(id => $(id).value = "");
   q = "";
   $("b-err").textContent = "";

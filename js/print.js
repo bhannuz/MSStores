@@ -34,13 +34,13 @@ th{background:#eee}
     ${c.phone ? "Cell: " + esc(c.phone) + "<br>" : ""}${esc(c.address || "")}
   </div>
 </div>
-<div class="title">${b.mode === "khata" ? "CREDIT BILL" : "CASH BILL"}</div>
+<div class="title">${balOf(b) > 0 ? "CREDIT BILL" : "CASH BILL"}</div>
 <table>
   <tr><th style="width:40px">#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
   ${rows}
 </table>
-<div class="total">Total: ₹${fmt(b.total)}</div>
-<div class="foot"><span>${b.mode === "khata" ? "Amount added to khata" : "Paid in cash"}</span><span>Thank you. Visit again.</span></div>
+<div class="total">Total: ₹${fmt(b.total)}</div>${balOf(b) > 0 ? `<div class="total" style="font-size:14px;font-weight:normal">Received: ₹${fmt(b.total - balOf(b))} &nbsp; Balance: ₹${fmt(balOf(b))}</div>` : ""}
+<div class="foot"><span>${balOf(b) > 0 ? "Balance added to khata" : "Paid in full"}</span><span>Thank you. Visit again.</span></div>
 </body></html>`;
 
   const f = document.createElement("iframe");
@@ -59,7 +59,7 @@ th{background:#eee}
 export function billText(b, shop) {
   return `*${shop.name}*\nBill ${b.no} · ${new Date(b.date).toLocaleDateString("en-GB")}\n` +
     b.lines.map(l => `${l.name} ${fmtQty(l.qty, l.unit)} × ₹${l.price}/${l.unit} = ₹${l.amount}`).join("\n") +
-    `\n*Total: ₹${b.total}*${b.mode === "khata" ? " (on khata)" : ""}\nThank you`;
+    `\n*Total: ₹${b.total}*${balOf(b) > 0 ? "\nReceived: ₹" + (b.total - balOf(b)) + "\nBalance: ₹" + balOf(b) + " (on khata)" : ""}\nThank you`;
 }
 
 export function fmtQty(q, u) {
@@ -67,3 +67,5 @@ export function fmtQty(q, u) {
   if (u === "L" && q < 1) return `${Math.round(q * 1000)} ml`;
   return `${Math.round(q * 1000) / 1000} ${u}`;
 }
+
+export const balOf = b => b.balance ?? (b.mode === "khata" ? b.total : 0);

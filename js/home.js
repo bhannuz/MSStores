@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { state } from "./app.js";
-import { printBill, billText } from "./print.js";
+import { printBill, billText, balOf } from "./print.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, query, orderBy, limit, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -9,25 +9,22 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rupee = n => "₹" + (Math.round(n * 100) / 100).toLocaleString("en-IN");
 
-let bills = [], today = [], u1 = null, u2 = null;
+let bills = [], today = [], u1 = null, u2 = null, view = "today";
+const cur = () => view === "today" ? today : bills;
 
 function build() {
   root.innerHTML = `
-  <div class="card ql">
-    <button class="qbtn" id="h-new"><span class="qi" style="background:#fde8ec">🧾</span>New sale</button>
-    <button class="qbtn" id="h-today"><span class="qi" style="background:#e6efff">📊</span>Today</button>
-  </div>
-  <div id="h-todaycard" class="card" hidden style="margin-top:10px"></div>
-  <div id="h-list"></div>
+  <div class="card"><div class="stat" id="h-stat"></div></div>
+  <div class="pills"><button id="p-today" class="pill">Today</button><button id="p-all" class="pill">All sales</button></div>
+  <div id="h-list" class="clist"></div>
   <button class="fab" id="h-fab">+ New sale</button>`;
-  const newSale = () => document.dispatchEvent(new CustomEvent("goto", { detail: "bill" }));
-  $("h-new").onclick = newSale;
-  $("h-fab").onclick = newSale;
-  $("h-today").onclick = () => { $("h-todaycard").hidden = !$("h-todaycard").hidden; renderToday(); };
+  $("h-fab").onclick = () => document.dispatchEvent(new CustomEvent("goto", { detail: "bill" }));
+  $("p-today").onclick = () => { view = "today"; render(); };
+  $("p-all").onclick = () => { view = "all"; render(); };
   $("h-list").onclick = e => {
     const btn = e.target.closest("[data-act]");
     if (!btn) return;
-    const b = bills.find(x => x.id === btn.dataset.id);
+    const b = cur().find(x => x.id === btn.dataset.id);
     if (!b) return;
     if (btn.dataset.act === "print") printBill(b, state.shop);
     else {
@@ -35,52 +32,44 @@ function build() {
       window.open(`https://wa.me/${ph}?text=${encodeURIComponent(billText(b, state.shop))}`, "_blank");
     }
   };
-  renderList();
+  render();
 }
 
-function renderToday() {
-  const c = $("h-todaycard");
-  if (!c || c.hidden) return;
-  const sum = f => today.filter(f).reduce((s, b) => s + b.total, 0);
-  c.innerHTML = `<h2>Today</h2>
-    <div class="stat">
-      <div>Sales<b>${rupee(sum(() => true))}</b></div>
-      <div>Cash<b>${rupee(sum(b => b.mode === "cash"))}</b></div>
-      <div>On khata<b>${rupee(sum(b => b.mode === "khata"))}</b></div>
-    </div>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">${today.length} bills today</p>`;
-}
-
-function renderList() {
-  const el = $("h-list");
-  if (!el) return;
-  el.innerHTML = bills.length ? bills.map(b => {
+function render() {
+  if (!$("h-list")) return;
+  $("p-today").classList.toggle("active", view === "today");
+  $("p-all").classList.toggle("active", view === "all");
+  const sum = f => today.reduce((s, b) => s + f(b), 0);
+  $("h-stat").innerHTML = `
+    <div>Sales today<b>${rupee(sum(b => b.total))}</b></div>
+    <div>Cash received<b>${rupee(sum(b => b.total - balOf(b)))}</b></div>
+    <div>On khata<b>${rupee(sum(b => balOf(b)))}</b></div>`;
+  const list = cur();
+  $("h-list").innerHTML = list.length ? list.map(b => {
     const name = (b.customer && b.customer.name) || "Cash customer";
-    const d = new Date(b.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    const bal = b.mode === "khata" ? b.total : 0;
-    return `<div class="bill">
-      <div class="t"><b>${esc(name)}</b><span class="muted" style="margin:0;font-size:13px">#${b.no} · ${d}</span></div>
-      <div class="b">
-        <span>Total <b>${rupee(b.total)}</b></span>
-        <span>Balance <b style="color:var(--${bal ? "bad" : "ok"})">${rupee(bal)}</b></span>
-        <span class="ic"><button data-act="print" data-id="${b.id}" aria-label="Print">🖨</button><button data-act="share" data-id="${b.id}" aria-label="Share">↗</button></span>
-      </div>
+    const dt = new Date(b.date);
+    const when = view === "today" ? dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const bal = balOf(b);
+    return `<div class="crow">
+      <div class="cm"><b>${esc(name)}</b><span>#${b.no} · ${when}</span></div>
+      <div class="ca"><b>${rupee(b.total)}</b>${bal > 0 ? `<span class="bal">Balance ${rupee(bal)}</span>` : ""}</div>
+      <div class="ic"><button data-act="print" data-id="${b.id}" aria-label="Print">🖨</button><button data-act="share" data-id="${b.id}" aria-label="Share">↗</button></div>
     </div>`;
-  }).join("") : `<p class="muted" style="text-align:center;margin-top:30px">No bills yet. Tap New sale to start.</p>`;
+  }).join("") : `<p class="muted" style="text-align:center;margin:24px 0">${view === "today" ? "No sales today yet." : "No bills yet."} Tap New sale to start.</p>`;
 }
 
 function start() {
   if (u1) u1(); if (u2) u2();
   build();
   const col = collection(db, "shops", state.uid, "bills");
-  u1 = onSnapshot(query(col, orderBy("no", "desc"), limit(30)), snap => {
+  u1 = onSnapshot(query(col, orderBy("no", "desc"), limit(100)), snap => {
     bills = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderList();
+    render();
   });
   const s = new Date(); s.setHours(0, 0, 0, 0);
   u2 = onSnapshot(query(col, where("date", ">=", s.toISOString())), snap => {
-    today = snap.docs.map(d => d.data());
-    renderToday();
+    today = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.no - a.no);
+    render();
   });
 }
 
