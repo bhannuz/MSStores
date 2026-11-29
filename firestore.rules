@@ -2,14 +2,32 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{id} {
+      allow read: if request.auth != null && request.auth.uid == id;
+      allow write: if false;
+    }
+
     match /codeIndex/{h} {
       allow get: if true;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
       allow update: if request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
     }
+
     match /shops/{shopId} {
-      allow read, write: if request.auth != null && request.auth.uid == shopId;
+      allow read: if (request.auth != null && request.auth.uid == shopId) || isAdmin();
+      allow create: if request.auth != null && request.auth.uid == shopId && !('blocked' in request.resource.data);
+      allow update: if (request.auth != null && request.auth.uid == shopId
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked']))
+                    || isAdmin();
+      allow delete: if false;
     }
+
     match /shops/{shopId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == shopId;
     }
