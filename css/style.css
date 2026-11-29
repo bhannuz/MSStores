@@ -77,3 +77,8 @@ main{padding-bottom:150px}
 .sg:last-child{border-bottom:none}
 .sg span{color:var(--muted);font-size:13px}
 .sg:active{background:#e8eefc}
+.lc{flex-wrap:wrap}
+.lc select{width:auto;margin:0;padding:10px 6px}
+.chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--bg);border-radius:18px;padding:8px 14px;font-size:14px;cursor:pointer;color:var(--text)}
+.chip:active{background:#e8eefc}
