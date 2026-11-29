@@ -43,17 +43,27 @@ th{background:#eee}
 <div class="foot"><span>${balOf(b) > 0 ? "Balance added to khata" : "Paid in full"}</span><span>Thank you. Visit again.</span></div>
 </body></html>`;
 
-  const f = document.createElement("iframe");
-  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-  document.body.appendChild(f);
-  f.contentDocument.open();
-  f.contentDocument.write(html);
-  f.contentDocument.close();
-  setTimeout(() => {
-    f.contentWindow.focus();
-    f.contentWindow.print();
-    setTimeout(() => f.remove(), 3000);
-  }, 300);
+  openPrint(html);
+}
+
+let frame = null;
+function openPrint(html) {
+  const auto = '<script>window.onload=function(){window.focus();window.print();};window.onafterprint=function(){window.close();};<\/script>';
+  const w = window.open("", "_blank");
+  if (w) {
+    w.document.open();
+    w.document.write(html.replace("</body>", auto + "</body>"));
+    w.document.close();
+    return;
+  }
+  if (!frame) {
+    frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    document.body.appendChild(frame);
+  }
+  const d = frame.contentDocument;
+  d.open(); d.write(html); d.close();
+  setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); }, 0);
 }
 
 export function billText(b, shop) {
