@@ -2,6 +2,10 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const VERSION = "2026-11-30 v8";
+let lastCode = "";
+let adminIntent = false;
+let lastEmail = "";
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
 const $ = id => document.getElementById(id);
 const store = {
@@ -29,6 +33,7 @@ function setupLogin() {
   $("pin").value = "";
   $("pin").inputMode = "numeric";
   $("admin-key").hidden = false;
+  $("diag").hidden = true;
   view("v-login");
 }
 
@@ -38,6 +43,12 @@ function maskEmail(e) {
 }
 
 async function showApp(user) {
+  if (adminIntent) {
+    try {
+      const a = await getDoc(doc(db, "admins", user.uid));
+      if (a.exists()) { store.set("ms_admin_email", user.email); location.href = "admin.html"; return; }
+    } catch (e) {}
+  }
   const snap = await getDoc(doc(db, "shops", user.uid));
   if (snap.exists() && snap.data().blocked) {
     notice = "Your account is blocked. Contact admin.";
@@ -70,15 +81,20 @@ onAuthStateChanged(auth, user => {
 
 const doLogin = async () => {
   const code = $("pin").value.trim();
+  lastCode = code;
   const err = $("login-error");
   err.textContent = "";
+  $("reset-btn").hidden = true;
+  lastEmail = "";
   if (!/^[A-Za-z0-9]{6}$/.test(code)) { err.textContent = "Enter your 6-character code."; return; }
   const isAdmin = /[A-Za-z]/.test(code);
+  adminIntent = isAdmin;
   const key = isAdmin ? "ms_admin_email" : "ms_email";
   const wrong = () => Object.assign(new Error("wrong"), { code: "auth/invalid-credential" });
   try {
     const idx = doc(db, "codeIndex", await sha(code));
     let email = store.get(key), cred = null;
+    lastEmail = email || "";
     if (email) {
       try { cred = await signInWithEmailAndPassword(auth, email, code); }
       catch (e) { if (e.code === "auth/too-many-requests") throw e; }
@@ -88,9 +104,11 @@ const doLogin = async () => {
       if (s.exists()) {
         if (s.data().email === email) throw wrong();
         email = s.data().email;
+        lastEmail = email;
       } else if (isAdmin) {
         email = (prompt("Admin email (first time only)") || "").trim();
         if (!email) { $("pin").value = ""; return; }
+        lastEmail = email;
       } else {
         if (email) throw wrong();
         err.textContent = "Code not found. Use Forgot code or Create new shop.";
@@ -105,12 +123,24 @@ const doLogin = async () => {
       : (e.code || "").startsWith("auth/") ? "Wrong code. Try again. (" + e.code + ")"
       : "Couldn't check the code (" + (e.code || e.message) + "). Check internet and try again.";
     $("pin").value = "";
+    if (lastEmail && (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found")) {
+      $("reset-btn").hidden = false;
+      $("reset-btn").textContent = "Forgot it? Send a reset link to " + maskEmail(lastEmail);
+    }
   }
 };
 $("login-btn").onclick = doLogin;
-$("pin").addEventListener("input", () => {
-  if ($("pin").value.length === 6) doLogin();
+$("reset-btn").onclick = async () => {
+  try {
+    await sendPasswordResetEmail(auth, lastEmail);
+    $("reset-btn").hidden = true;
+    $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(lastEmail) + '. Open it in Chrome or Safari and set a new 6-digit code.</span>';
+  } catch (e) { $("login-error").textContent = "Couldn't send the link (" + (e.code || e.message) + ")."; }
+};
+$("pin").addEventListener("input", e => {
+  if (e.inputType === "insertText" && $("pin").value.length === 6) doLogin();
 });
+$("pin").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
 
 $("forgot").onclick = async () => {
   const email = (store.get("ms_email") || prompt("Enter your shop email") || "").trim();
@@ -124,6 +154,27 @@ $("forgot").onclick = async () => {
   }
 };
 
+$("ver").textContent = "Version " + VERSION;
+$("help").onclick = async () => {
+  const d = $("diag"), out = ["App version: " + VERSION];
+  d.hidden = false; d.textContent = "Checking…";
+  const saved = store.get("ms_email");
+  out.push("Saved shop email on this device: " + (saved ? maskEmail(saved) : "none"));
+  const code = lastCode || $("pin").value.trim();
+  if (!/^[A-Za-z0-9]{6}$/.test(code)) {
+    out.push("Type your code in the box, wait for the message, then tap Having trouble? again.");
+    d.textContent = out.join("\n"); return;
+  }
+  try {
+    const s = await getDoc(doc(db, "codeIndex", await sha(code)));
+    out.push("Code lookup: " + (s.exists() ? "found, shop email " + maskEmail(s.data().email) : "NOT found"));
+    if (s.exists()) {
+      try { await signInWithEmailAndPassword(auth, s.data().email, code); out.push("Sign in: OK"); }
+      catch (e) { out.push("Sign in: FAILED (" + (e.code || e.message) + ")"); }
+    }
+  } catch (e) { out.push("Code lookup error: " + (e.code || e.message)); }
+  d.textContent = out.join("\n");
+};
 $("admin-key").onclick = () => { $("pin").inputMode = "text"; $("admin-key").hidden = true; $("login-error").textContent = "Enter your 6-character admin code."; $("pin").focus(); };
 $("switch").onclick = () => { store.del("ms_email"); store.del("ms_shop"); setupLogin(); };
 $("new-shop").onclick = () => { $("create-error").textContent = ""; view("v-create"); };
