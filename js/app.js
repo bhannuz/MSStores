@@ -27,6 +27,8 @@ function setupLogin() {
   $("login-error").textContent = notice;
   notice = "";
   $("pin").value = "";
+  $("pin").inputMode = "numeric";
+  $("admin-key").hidden = false;
   view("v-login");
 }
 
@@ -43,6 +45,9 @@ async function showApp(user) {
     return;
   }
   if (!snap.exists()) {
+    let adm = null;
+    try { adm = await getDoc(doc(db, "admins", user.uid)); } catch (e) {}
+    if (adm && adm.exists()) { store.set("ms_admin_email", user.email); location.href = "admin.html"; return; }
     notice = "This login is not a shop account. Enter your shop code.";
     await signOut(auth);
     return;
@@ -64,30 +69,40 @@ onAuthStateChanged(auth, user => {
 });
 
 const doLogin = async () => {
-  const pin = $("pin").value.trim();
+  const code = $("pin").value.trim();
   const err = $("login-error");
   err.textContent = "";
-  if (!/^\d{6}$/.test(pin)) { err.textContent = "Enter 6 digits."; return; }
+  if (!/^[A-Za-z0-9]{6}$/.test(code)) { err.textContent = "Enter your 6-character code."; return; }
+  const isAdmin = /[A-Za-z]/.test(code);
+  const key = isAdmin ? "ms_admin_email" : "ms_email";
   const wrong = () => Object.assign(new Error("wrong"), { code: "auth/invalid-credential" });
   try {
-    const idx = doc(db, "codeIndex", await sha(pin));
-    let email = store.get("ms_email"), cred = null;
+    const idx = doc(db, "codeIndex", await sha(code));
+    let email = store.get(key), cred = null;
     if (email) {
-      try { cred = await signInWithEmailAndPassword(auth, email, pin); }
+      try { cred = await signInWithEmailAndPassword(auth, email, code); }
       catch (e) { if (e.code === "auth/too-many-requests") throw e; }
     }
     if (!cred) {
       const s = await getDoc(idx);
-      if (!s.exists()) { err.textContent = "Code not found. Use Forgot code or Create new shop."; $("pin").value = ""; return; }
-      const e2 = s.data().email;
-      if (e2 === email) throw wrong();
-      cred = await signInWithEmailAndPassword(auth, e2, pin);
-      email = e2;
+      if (s.exists()) {
+        if (s.data().email === email) throw wrong();
+        email = s.data().email;
+      } else if (isAdmin) {
+        email = (prompt("Admin email (first time only)") || "").trim();
+        if (!email) { $("pin").value = ""; return; }
+      } else {
+        if (email) throw wrong();
+        err.textContent = "Code not found. Use Forgot code or Create new shop.";
+        $("pin").value = "";
+        return;
+      }
+      cred = await signInWithEmailAndPassword(auth, email, code);
     }
     getDoc(idx).then(s => { if (!s.exists()) setDoc(idx, { email, uid: cred.user.uid }); }).catch(() => {});
   } catch (e) {
     err.textContent = e.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes."
-      : (e.code || "").startsWith("auth/") ? "Wrong code. Try again."
+      : (e.code || "").startsWith("auth/") ? "Wrong code. Try again. (" + e.code + ")"
       : "Couldn't check the code (" + (e.code || e.message) + "). Check internet and try again.";
     $("pin").value = "";
   }
@@ -109,6 +124,7 @@ $("forgot").onclick = async () => {
   }
 };
 
+$("admin-key").onclick = () => { $("pin").inputMode = "text"; $("admin-key").hidden = true; $("login-error").textContent = "Enter your 6-character admin code."; $("pin").focus(); };
 $("switch").onclick = () => { store.del("ms_email"); store.del("ms_shop"); setupLogin(); };
 $("new-shop").onclick = () => { $("create-error").textContent = ""; view("v-create"); };
 $("back-login").onclick = setupLogin;
