@@ -15,3 +15,8 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 enableIndexedDbPersistence(db).catch(() => {});
+
+// Separate app instance so the admin page and the shop app never share a login session
+export const adminApp = initializeApp(firebaseConfig, "admin");
+export const adminAuth = getAuth(adminApp);
+export const adminDb = getFirestore(adminApp);

@@ -42,8 +42,13 @@ async function showApp(user) {
     await signOut(auth);
     return;
   }
+  if (!snap.exists()) {
+    notice = "This login is not a shop account. Enter your shop code.";
+    await signOut(auth);
+    return;
+  }
   state.uid = user.uid;
-  state.shop = snap.exists() ? snap.data() : { name: "My shop" };
+  state.shop = snap.data();
   store.set("ms_email", user.email);
   store.set("ms_shop", state.shop.name || "");
   $("shop-name").textContent = state.shop.name || "My shop";
@@ -60,22 +65,30 @@ onAuthStateChanged(auth, user => {
 
 const doLogin = async () => {
   const pin = $("pin").value.trim();
-  $("login-error").textContent = "";
-  if (!/^\d{6}$/.test(pin)) { $("login-error").textContent = "Enter 6 digits."; return; }
+  const err = $("login-error");
+  err.textContent = "";
+  if (!/^\d{6}$/.test(pin)) { err.textContent = "Enter 6 digits."; return; }
+  const wrong = () => Object.assign(new Error("wrong"), { code: "auth/invalid-credential" });
   try {
-    const h = await sha(pin);
-    const idx = doc(db, "codeIndex", h);
-    let email = store.get("ms_email");
-    if (!email) {
-      const s = await getDoc(idx);
-      if (!s.exists()) { $("login-error").textContent = "Code not found. Use Forgot code or Create new shop."; $("pin").value = ""; return; }
-      email = s.data().email;
+    const idx = doc(db, "codeIndex", await sha(pin));
+    let email = store.get("ms_email"), cred = null;
+    if (email) {
+      try { cred = await signInWithEmailAndPassword(auth, email, pin); }
+      catch (e) { if (e.code === "auth/too-many-requests") throw e; }
     }
-    const cred = await signInWithEmailAndPassword(auth, email, pin);
+    if (!cred) {
+      const s = await getDoc(idx);
+      if (!s.exists()) { err.textContent = "Code not found. Use Forgot code or Create new shop."; $("pin").value = ""; return; }
+      const e2 = s.data().email;
+      if (e2 === email) throw wrong();
+      cred = await signInWithEmailAndPassword(auth, e2, pin);
+      email = e2;
+    }
     getDoc(idx).then(s => { if (!s.exists()) setDoc(idx, { email, uid: cred.user.uid }); }).catch(() => {});
   } catch (e) {
-    $("login-error").textContent = e.code === "auth/too-many-requests"
-      ? "Too many tries. Wait a few minutes." : "Wrong code. Try again.";
+    err.textContent = e.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes."
+      : (e.code || "").startsWith("auth/") ? "Wrong code. Try again."
+      : "Couldn't check the code (" + (e.code || e.message) + "). Check internet and try again.";
     $("pin").value = "";
   }
 };
