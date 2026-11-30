@@ -167,6 +167,7 @@ async function importFile(e) {
 }
 
 function start() {
+  if (!state.uid) return;
   if (unsub) unsub();
   build();
   unsub = onSnapshot(col(), snap => {

@@ -94,6 +94,7 @@ function download() {
 }
 
 function start() {
+  if (!state.uid) return;
   if (u1) u1(); if (u2) u2();
   build();
   const live = () => { if (!root.hidden && $("r-type").value !== "sold") run(); };

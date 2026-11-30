@@ -253,6 +253,7 @@ function newBill() {
 }
 
 function start() {
+  if (!state.uid) return;
   if (unsub) unsub();
   if (unsub2) unsub2();
   cart = []; last = null;

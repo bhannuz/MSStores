@@ -176,6 +176,7 @@ function render() {
 }
 
 function start() {
+  if (!state.uid) return;
   if (unsub) unsub();
   build();
   unsub = onSnapshot(collection(db, "shops", state.uid, "customers"), snap => {

@@ -59,6 +59,7 @@ function render() {
 }
 
 function start() {
+  if (!state.uid) return;
   if (u1) u1(); if (u2) u2();
   build();
   const col = collection(db, "shops", state.uid, "bills");
