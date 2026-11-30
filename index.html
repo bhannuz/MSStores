@@ -34,15 +34,19 @@ window.addEventListener("error",function(e){__fail((e.message||"a file did not l
     <div class="appname">NaDukaan</div>
     <h1 id="login-title">Welcome</h1>
     <p class="muted" id="login-sub">Enter your 6-digit code</p>
-    <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" class="pin">
+    <input id="pin" name="shop-code" type="text" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" class="pin">
     <p id="login-error" class="error"></p>
+    <button id="reset-btn" class="btn big" hidden></button>
     <button id="login-btn" class="btn primary big">Open</button>
     <div class="links">
       <a id="forgot">Forgot code?</a>
       <a id="switch">Use another shop</a>
       <a id="new-shop">Create new shop</a>
       <a id="admin-key">Admin login</a>
+      <a id="help">Having trouble?</a>
     </div>
+    <pre id="diag" class="diag" hidden></pre>
+    <p id="ver" class="muted" style="text-align:center;font-size:11px;margin:10px 0 0"></p>
   </div>
 
   <div class="card login-card" id="v-create" hidden>
@@ -88,7 +92,7 @@ window.addEventListener("error",function(e){__fail((e.message||"a file did not l
   </nav>
 </section>
 
-<script type="module" src="js/app.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
+<script type="module" src="js/app.js?v=8" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 <script type="module" src="js/stock.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 <script type="module" src="js/billing.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
 <script type="module" src="js/home.js" onerror="__fail(this.src.split('/').pop()+' did not load')"></script>
