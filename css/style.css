@@ -178,3 +178,18 @@ main{padding-bottom:150px}
 .unit{font-size:14px;color:var(--muted)}
 #tab-bill .l2 .q{width:84px}
 #tab-bill .l2 .p{width:70px}
+.chead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);padding:0 0 6px;border-bottom:1px solid var(--line)}
+.chead b{background:#eef3ff;color:var(--accent);border-radius:10px;padding:1px 9px;font-size:13px}
+.totalrow small{font-size:12px;color:var(--muted);font-weight:400}
+#tab-bill .line.c{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;padding:7px 0}
+.line.c .nm{min-width:0}
+.line.c .nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line.c .nm .rate{padding:1px 7px;font-size:11px;margin-top:2px}
+.line.c .nm .p{width:60px;padding:4px 6px;margin:2px 0 0;font-size:13px}
+.line.c .nm .lab{font-size:11px}
+.line.c .ctl{display:flex;align-items:center;gap:4px}
+#tab-bill .line.c .ctl .q{width:66px;padding:7px 8px;margin:0}
+#tab-bill .line.c .ctl select{width:auto;padding:7px 4px;margin:0}
+.line.c .ra{display:flex;align-items:center;gap:2px}
+.line.c .ra .amt{min-width:58px;text-align:right;font-size:15px}
+@media (max-width:360px){#tab-bill .line.c .ctl .q{width:54px}.line.c .ra .amt{min-width:48px;font-size:14px}}
