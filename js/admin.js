@@ -1,5 +1,5 @@
 import { app, auth, db, creatorAuth, creatorDb } from "./firebase.js";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { createUserWithEmailAndPassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, doc, getDoc, setDoc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { saveFile } from "./importer.js";
@@ -13,7 +13,7 @@ const COLORS = ["#2f6fed", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"
 const colorOf = n => COLORS[[...String(n || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const initial = n => esc(String(n || "?").trim().charAt(0).toUpperCase());
 
-let shops = [], filter = "all", q = "", sel = null, unsub = null, notice = "";
+let shops = [], filter = "all", q = "", sel = null, unsub = null;
 
 const created = s => s.createdAt && s.createdAt.toDate ? s.createdAt.toDate() : null;
 const fmtD = d => d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "-";
@@ -29,58 +29,17 @@ function status(s) {
 }
 
 /* ---------- login ---------- */
-const ls = {
-  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
-  del: k => { try { localStorage.removeItem(k); } catch {} }
-};
-const mask = e => e.replace(/^(.{2}).*(@.*)$/, "$1***$2");
-
-function loginView() {
-  const saved = ls.get("adm_email");
+function messageView(text) {
   root.innerHTML = `
   <div class="alogin">
     <div class="acard">
       <img src="icons/icon-192.png" alt="NaDukaan">
       <div class="appname">NaDukaan</div>
-      <p class="tag">Admin sign in</p>
-      ${saved ? `<p class="muted" style="text-align:center;margin:0 0 8px">${esc(mask(saved))}</p>` : `<input id="a-email" type="email" placeholder="Admin email" autocomplete="username">`}
-      <input id="a-pass" type="password" placeholder="Admin code or password" autocomplete="current-password">
-      <p id="a-err" class="error">${esc(notice)}</p>
-      <button id="a-login" class="btn primary big">Open</button>
-      <div class="links"><a id="a-forgot">Forgot code?</a>${saved ? `<a id="a-switch">Use another email</a>` : ""}</div>
+      <p class="error" style="text-align:center">${esc(text)}</p>
+      <button id="a-back" class="btn primary big">Back to login</button>
     </div>
   </div>`;
-  notice = "";
-  const getEmail = () => (saved || ($("a-email") ? $("a-email").value : "")).trim();
-  const go = async () => {
-    const err = $("a-err");
-    err.className = "error"; err.textContent = "";
-    const email = getEmail(), code = $("a-pass").value;
-    if (!email) { err.textContent = "Enter admin email."; return; }
-    if (code.length < 6) { err.textContent = "Enter your admin code."; return; }
-    try {
-      await signInWithEmailAndPassword(auth, email, code);
-      ls.set("adm_email", email);
-    } catch (e) {
-      err.textContent = e.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes." : "Wrong code. Try again.";
-      $("a-pass").value = "";
-    }
-  };
-  $("a-login").onclick = go;
-  $("a-pass").onkeydown = e => { if (e.key === "Enter") go(); };
-  $("a-forgot").onclick = async () => {
-    const email = getEmail() || (prompt("Enter your admin email") || "").trim();
-    const err = $("a-err");
-    if (!email) return;
-    try {
-      await sendPasswordResetEmail(auth, email);
-      ls.set("adm_email", email);
-      err.className = "ok";
-      err.textContent = "Reset link sent to " + mask(email) + ". Open it and set a new code.";
-    } catch (e) { err.className = "error"; err.textContent = "Couldn't send link. Check the email."; }
-  };
-  if ($("a-switch")) $("a-switch").onclick = () => { ls.del("adm_email"); loginView(); };
+  $("a-back").onclick = () => { location.href = "./"; };
 }
 
 /* ---------- dashboard ---------- */
@@ -110,7 +69,11 @@ function dashView(user) {
       <div id="a-detail"></div>
     </div>
   </div>`;
-  $("a-out").onclick = () => signOut(auth);
+  $("a-out").onclick = async () => {
+    try { localStorage.removeItem("ms_admin_email"); } catch (e) {}
+    try { await signOut(auth); } catch (e) {}
+    location.replace("./");
+  };
   $("a-q").oninput = e => { q = e.target.value.toLowerCase(); renderTable(); };
   document.querySelectorAll(".pill-f").forEach(b => b.onclick = () => { filter = b.dataset.f; renderTable(); });
   $("a-dl").onclick = download;
@@ -327,13 +290,14 @@ function download() {
 }
 
 /* ---------- auth ---------- */
+root.innerHTML = '<p class="muted" style="text-align:center;margin-top:60px">Loading…</p>';
 onAuthStateChanged(auth, async u => {
   if (unsub) { unsub(); unsub = null; }
-  if (!u) { shops = []; sel = null; return loginView(); }
+  if (!u) { location.replace("./"); return; }
   let a;
   try { a = await getDoc(doc(db, "admins", u.uid)); }
-  catch (e) { notice = "Can't check admin access (" + (e.code || e.message) + "). Publish the latest firestore.rules."; await signOut(auth); return; }
-  if (!a.exists()) { notice = "This login is not an admin."; await signOut(auth); return; }
+  catch (e) { messageView("Can't check admin access (" + (e.code || e.message) + "). Publish the latest firestore.rules."); return; }
+  if (!a.exists()) { location.replace("./"); return; }
   dashView(u);
   unsub = onSnapshot(collection(db, "shops"), snap => {
     shops = snap.docs.map(d => ({ id: d.id, ...d.data() }));
