@@ -163,10 +163,12 @@ function renderAll() { renderStats(); renderTable(); renderDetail(); }
 function renderDetail() {
   const box = $("a-detail");
   const s = shops.find(x => x.id === sel);
+  const sameLogin = !!(s && auth.currentUser && String(s.email).toLowerCase() === String(auth.currentUser.email).toLowerCase());
   if (!s) { box.innerHTML = `<div class="dcard empty"><div>👈</div>Select a shop to see its details</div>`; return; }
   box.innerHTML = `
   <div class="dcard">
     <div class="dhead"><div class="av" style="background:${colorOf(s.name)}">${initial(s.name)}</div><div><h3>${esc(s.name)}</h3><span id="d-status"></span></div></div>
+    ${sameLogin ? `<p class="note err" style="margin:12px 18px 0">This shop uses the same login as your admin account. Resetting its code also changes your admin password. Create shops with a different email.</p>` : ""}
     <div class="dsec">
       <h4>Shop details</h4>
       <div class="f2">
@@ -221,7 +223,7 @@ function renderDetail() {
       $("d-codebox").hidden = false;
       $("d-codebox").innerHTML = `<div class="codebox">${esc(code)}</div><p class="muted" style="margin:0 18px 16px;text-align:center">Tell the shop owner this code. It is shown only once. ${wa}</p>`;
     } catch (e) {
-      msg("Couldn't reset: " + (e.code === "functions/not-found" || e.code === "functions/internal" ? "the reset function is not deployed yet." : (e.message || e.code)));
+      msg("Couldn't reset: " + (e.code === "functions/not-found" || e.code === "functions/internal" ? "Reset code needs a one-time setup that is not done yet. Use Send reset link instead." : (e.message || e.code)));
     }
   };
   $("d-block").onclick = async () => {
