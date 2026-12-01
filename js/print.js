@@ -40,6 +40,7 @@ table{border-bottom:1px solid #111}
   <tr><th style="width:40px">#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
   ${rows}
 </table>
+<div style="text-align:right;margin-top:8px;font-size:12px">Total items: ${b.lines.length}</div>
 <div class="total">Total: ₹${fmt(b.total)}</div>${balOf(b) > 0 ? `<div class="total" style="font-size:14px;font-weight:normal">Received: ₹${fmt(b.total - balOf(b))} &nbsp; Balance: ₹${fmt(balOf(b))}</div>` : ""}
 <div class="foot"><span>${balOf(b) > 0 ? "Balance added to khata" : "Paid in full"}</span><span>Thank you. Visit again.</span></div>
 </body></html>`;

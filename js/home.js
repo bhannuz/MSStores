@@ -51,7 +51,7 @@ function render() {
     const when = view === "today" ? dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     const bal = balOf(b);
     return `<div class="crow">
-      <div class="cm"><b>${esc(name)}</b><span>#${b.no} · ${when}</span></div>
+      <div class="cm"><b>${esc(name)}</b><span>#${b.no} · ${(b.lines || []).length} ${(b.lines || []).length === 1 ? "item" : "items"} · ${when}</span></div>
       <div class="ca"><b>${rupee(b.total)}</b>${bal > 0 ? `<span class="bal">Balance ${rupee(bal)}</span>` : ""}</div>
       <div class="ic"><button data-act="print" data-id="${b.id}" aria-label="Print">🖨</button><button data-act="share" data-id="${b.id}" aria-label="Share">↗</button></div>
     </div>`;

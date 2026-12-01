@@ -28,8 +28,9 @@ function build() {
       <div id="b-tiles" class="tiles"></div>
     </div>
     <div class="card" style="margin-top:10px">
+      <div class="chead"><span>Items</span><b id="b-count">0</b></div>
       <div id="b-cart"></div>
-      <div class="totalrow"><span>Total</span><b id="b-total">₹0</b></div>
+      <div class="totalrow"><span>Total <small id="b-count2"></small></span><b id="b-total">₹0</b></div>
       <p id="b-err" class="error"></p>
       <div class="recvrow"><label for="b-recv">Received ₹</label><input id="b-recv" type="number" inputmode="decimal" step="any"></div>
       <div id="b-bal" class="muted" style="margin:0 0 10px"></div>
@@ -163,12 +164,13 @@ function renderCart() {
       ? `<select class="du"><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option></select>`
       : `<span class="unit">${esc(l.unit)}</span>`;
     const rate = l.editRate
-      ? `<span class="lab">₹</span><input class="p" type="number" inputmode="decimal" step="any" value="${l.price}"><span class="lab">per ${esc(l.unit)}</span>`
-      : `<button class="rate" type="button">₹${l.price} per ${esc(l.unit)} ✎</button>`;
+      ? `<span class="lab">₹</span><input class="p" type="number" inputmode="decimal" step="any" value="${l.price}"><span class="lab">/${esc(l.unit)}</span>`
+      : `<button class="rate" type="button">₹${l.price}/${esc(l.unit)} ✎</button>`;
     return `
-    <div class="line" data-i="${i}">
-      <div class="l1"><b>${esc(l.name)}</b><span class="lamt"><b class="amt">${rupee(l.qty * l.price)}</b><button class="x btn ghost" aria-label="Remove">✕</button></span></div>
-      <div class="l2"><span class="lab">Qty</span><input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}">${unit}<span class="sp"></span>${rate}</div>
+    <div class="line c" data-i="${i}">
+      <div class="nm"><b>${esc(l.name)}</b>${rate}</div>
+      <div class="ctl"><input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}">${unit}</div>
+      <div class="ra"><b class="amt">${rupee(l.qty * l.price)}</b><button class="x btn ghost" aria-label="Remove">✕</button></div>
     </div>`;
   }).join("") : `<p class="muted" style="margin:0">Search an item above and tap it to add.</p>`;
   updateTotal();
@@ -178,6 +180,8 @@ const total = () => r2(cart.reduce((s, l) => s + l.qty * l.price, 0));
 function updateTotal() {
   const t = total();
   $("b-total").textContent = rupee(t);
+  $("b-count").textContent = cart.length;
+  $("b-count2").textContent = cart.length ? "· " + cart.length + (cart.length === 1 ? " item" : " items") : "";
   if (!recvEdited) $("b-recv").value = t;
   updateBal();
 }
@@ -223,7 +227,7 @@ async function save() {
       return n;
     });
     last = { no, date, customer, lines, total: t, paid, balance: bal, mode };
-    $("b-doneinfo").textContent = `Bill ${no} · ${rupee(t)}` + (bal > 0 ? ` · balance ${rupee(bal)} on khata` : " · paid");
+    $("b-doneinfo").textContent = `Bill ${no} · ${lines.length} ${lines.length === 1 ? "item" : "items"} · ${rupee(t)}` + (bal > 0 ? ` · balance ${rupee(bal)} on khata` : " · paid");
     $("b-main").hidden = true;
     $("b-done").hidden = false;
   } catch (e) {
