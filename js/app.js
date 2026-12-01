@@ -2,7 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = "2026-11-30 v9";
+const VERSION = "2026-11-30 v10";
 let lastCode = "";
 let adminIntent = false;
 let lastEmail = "";
@@ -27,13 +27,9 @@ function setupLogin() {
   const shopName = store.get("ms_shop");
   $("login-title").textContent = shopName || "Welcome";
   $("forgot").hidden = false;
-  $("switch").hidden = !email;
   $("login-error").textContent = notice;
   notice = "";
   $("pin").value = "";
-  $("pin").inputMode = "numeric";
-  $("admin-key").hidden = false;
-  $("diag").hidden = true;
   view("v-login");
 }
 
@@ -84,7 +80,6 @@ const doLogin = async () => {
   lastCode = code;
   const err = $("login-error");
   err.textContent = "";
-  $("reset-btn").hidden = true;
   lastEmail = "";
   if (!/^[A-Za-z0-9]{6}$/.test(code)) { err.textContent = "Enter your 6-character code."; return; }
   const isAdmin = /[A-Za-z]/.test(code);
@@ -123,60 +118,26 @@ const doLogin = async () => {
       : (e.code || "").startsWith("auth/") ? "Wrong code. Try again. (" + e.code + ")"
       : "Couldn't check the code (" + (e.code || e.message) + "). Check internet and try again.";
     $("pin").value = "";
-    if (lastEmail && (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found")) {
-      $("reset-btn").hidden = false;
-      $("reset-btn").textContent = "Forgot it? Send a reset link to " + maskEmail(lastEmail);
-    }
   }
 };
 $("login-btn").onclick = doLogin;
-$("reset-btn").onclick = async () => {
-  try {
-    await sendPasswordResetEmail(auth, lastEmail);
-    $("reset-btn").hidden = true;
-    $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(lastEmail) + '. Open it in Chrome or Safari and set a new 6-digit code.</span>';
-  } catch (e) { $("login-error").textContent = "Couldn't send the link (" + (e.code || e.message) + ")."; }
-};
 $("pin").addEventListener("input", e => {
   if (e.inputType === "insertText" && $("pin").value.length === 6) doLogin();
 });
 $("pin").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
 
 $("forgot").onclick = async () => {
-  const email = (store.get("ms_email") || prompt("Enter your shop email") || "").trim();
+  const email = (lastEmail || prompt("Enter your email", store.get("ms_email") || store.get("ms_admin_email") || "") || "").trim();
   if (!email) return;
   try {
     await sendPasswordResetEmail(auth, email);
-    store.set("ms_email", email);
-    $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(email) + '. Open it and set a new 6-digit code.</span>';
+    $("login-error").innerHTML = '<span class="ok">Reset link sent to ' + maskEmail(email) + '. Open it in Chrome or Safari and set a new code.</span>';
   } catch (e) {
     $("login-error").textContent = "Couldn't send link. Check the email.";
   }
 };
 
 $("ver").textContent = "Version " + VERSION;
-$("help").onclick = async () => {
-  const d = $("diag"), out = ["App version: " + VERSION];
-  d.hidden = false; d.textContent = "Checking…";
-  const saved = store.get("ms_email");
-  out.push("Saved shop email on this device: " + (saved ? maskEmail(saved) : "none"));
-  const code = lastCode || $("pin").value.trim();
-  if (!/^[A-Za-z0-9]{6}$/.test(code)) {
-    out.push("Type your code in the box, wait for the message, then tap Having trouble? again.");
-    d.textContent = out.join("\n"); return;
-  }
-  try {
-    const s = await getDoc(doc(db, "codeIndex", await sha(code)));
-    out.push("Code lookup: " + (s.exists() ? "found, shop email " + maskEmail(s.data().email) : "NOT found"));
-    if (s.exists()) {
-      try { await signInWithEmailAndPassword(auth, s.data().email, code); out.push("Sign in: OK"); }
-      catch (e) { out.push("Sign in: FAILED (" + (e.code || e.message) + ")"); }
-    }
-  } catch (e) { out.push("Code lookup error: " + (e.code || e.message)); }
-  d.textContent = out.join("\n");
-};
-$("admin-key").onclick = () => { $("pin").inputMode = "text"; $("admin-key").hidden = true; $("login-error").textContent = "Enter your 6-character admin code."; $("pin").focus(); };
-$("switch").onclick = () => { store.del("ms_email"); store.del("ms_shop"); setupLogin(); };
 $("new-shop").onclick = () => { $("create-error").textContent = ""; view("v-create"); };
 $("back-login").onclick = setupLogin;
 
