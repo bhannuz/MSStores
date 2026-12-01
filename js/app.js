@@ -2,7 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = "2026-11-30 v10";
+const VERSION = "2026-11-30 v11";
 let lastCode = "";
 let adminIntent = false;
 let lastEmail = "";
@@ -23,13 +23,13 @@ function view(id) {
 }
 
 function setupLogin() {
-  const email = store.get("ms_email");
-  const shopName = store.get("ms_shop");
-  $("login-title").textContent = shopName || "Welcome";
-  $("forgot").hidden = false;
+  $("login-title").textContent = "Welcome";
+  $("login-sub").textContent = "Enter your code";
   $("login-error").textContent = notice;
   notice = "";
   $("pin").value = "";
+  lastEmail = "";
+  lastCode = "";
   view("v-login");
 }
 
@@ -62,7 +62,6 @@ async function showApp(user) {
   state.uid = user.uid;
   state.shop = snap.data();
   store.set("ms_email", user.email);
-  store.set("ms_shop", state.shop.name || "");
   $("shop-name").textContent = state.shop.name || "My shop";
   $("login").hidden = true;
   $("app").hidden = false;
@@ -189,7 +188,12 @@ $("code-done").onclick = () => {
   showApp(auth.currentUser);
 };
 
-$("logout-btn").onclick = () => signOut(auth);
+$("logout-btn").onclick = async () => {
+  store.del("ms_email");
+  store.del("ms_shop");
+  try { await signOut(auth); } catch (e) {}
+  location.reload();
+};
 
 function go(t) {
   document.querySelectorAll(".bottomnav button").forEach(x => x.classList.toggle("active", x.dataset.tab === t));
