@@ -86,3 +86,5 @@ table.at .r{text-align:right}
   .seg button{padding:8px 10px}
 }
 @media (max-width:700px){.shopc span{white-space:nowrap}}
+.ptitle{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ptitle .btn{padding:10px 16px;border-radius:10px;white-space:nowrap}
