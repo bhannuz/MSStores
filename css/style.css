@@ -160,3 +160,21 @@ main{padding-bottom:150px}
 .pin::placeholder{letter-spacing:normal;font-size:16px}
 .diag{background:#f6f8fc;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;margin:10px 0 0;color:var(--text)}
 .pin{-webkit-text-security:disc;text-security:disc}
+.topbar{position:sticky}
+.pf-btn{width:38px;height:38px;border-radius:50%;border:none;color:#fff;font-weight:700;font-size:16px;cursor:pointer;flex:0 0 auto}
+.pf-panel{position:absolute;right:12px;top:56px;width:min(320px,calc(100vw - 24px));background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(16,24,40,.18);z-index:30;overflow:hidden}
+.pf-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pf-head b{display:block;font-size:15px}
+.pf-head span{font-size:12px;color:var(--muted)}
+.pf-av{width:44px;height:44px;border-radius:12px;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.pf-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.pf-kv{font-size:14px}
+.pf-kv span{display:block;font-size:12px;color:var(--muted)}
+.pf-body .btn{width:100%;margin-top:6px;padding:11px;border-radius:10px}
+.pf-body input{margin:2px 0;padding:10px 12px}
+.btn.dng{color:#b91c1c;border-color:#f3c2c2;background:#fff8f8}
+.rate{background:#f1f4fb;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;color:var(--muted);cursor:pointer}
+.sp{flex:1}
+.unit{font-size:14px;color:var(--muted)}
+#tab-bill .l2 .q{width:84px}
+#tab-bill .l2 .p{width:70px}
