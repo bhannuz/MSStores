@@ -1,6 +1,6 @@
-import { app, auth, db } from "./firebase.js";
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, doc, getDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { app, auth, db, creatorAuth, creatorDb } from "./firebase.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, doc, getDoc, setDoc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { saveFile } from "./importer.js";
 
@@ -91,8 +91,9 @@ function dashView(user) {
     <div class="adm-user"><span class="em">${esc(user.email)}</span><span class="av-sm">${initial(user.email)}</span><button id="a-out">Sign out</button></div>
   </div>
   <div class="adm-main">
-    <h1 class="page-title">Shops</h1>
-    <p class="page-sub">Every shop on NaDukaan. Tap a shop to manage it.</p>
+    <div class="ptitle"><div><h1 class="page-title">Shops</h1>
+    <p class="page-sub">Every shop on NaDukaan. Tap a shop to manage it.</p></div>
+    <button id="a-add" class="btn primary">+ Add shop</button></div>
     <div class="cards" id="a-stat"></div>
     <div class="tbar">
       <div class="search"><span>🔍</span><input id="a-q" placeholder="Search shop, mobile or email"></div>
@@ -113,6 +114,7 @@ function dashView(user) {
   $("a-q").oninput = e => { q = e.target.value.toLowerCase(); renderTable(); };
   document.querySelectorAll(".pill-f").forEach(b => b.onclick = () => { filter = b.dataset.f; renderTable(); });
   $("a-dl").onclick = download;
+  $("a-add").onclick = renderAddForm;
   $("a-table").onclick = e => {
     const r = e.target.closest("[data-id]");
     if (r) { sel = r.dataset.id; renderTable(); renderDetail(); if (window.innerWidth <= 1000) $("a-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -181,7 +183,7 @@ function renderDetail() {
     <div class="dsec">
       <h4>Account</h4>
       <div class="kv">
-        <div class="full"><span>Login email</span>${esc(s.email)}</div>
+        <div class="full"><span>Login</span>${s.noEmail ? "Code only (no email)" : esc(s.email)}</div>
         <div><span>Created</span>${fmtD(created(s))}</div>
         <div><span>Total bills</span><b id="d-bills"></b></div>
         <div class="full"><span>Last bill</span><div id="d-last"></div></div>
@@ -192,8 +194,8 @@ function renderDetail() {
     </div>
     <p id="d-msg" class="note"></p>
     <div class="acts" style="padding-top:0">
-      <button id="d-code" class="btn">Reset code</button>
-      <button id="d-link" class="btn">Send reset link</button>
+      <button id="d-code" class="btn${s.noEmail ? " full" : ""}">Reset code</button>
+      ${s.noEmail ? "" : `<button id="d-link" class="btn">Send reset link</button>`}
       <button id="d-block" class="btn full"></button>
     </div>
     <div id="d-codebox" hidden></div>
@@ -208,7 +210,7 @@ function renderDetail() {
     if (d.gstin && d.gstin.length !== 15) return msg("GSTIN must be 15 characters.");
     try { await updateDoc(doc(db, "shops", s.id), d); msg("Saved.", true); } catch (e) { msg("Couldn't save: " + (e.code || e.message)); }
   };
-  $("d-link").onclick = async () => {
+  if ($("d-link")) $("d-link").onclick = async () => {
     if (!confirm("Send a code reset link to " + s.email + "?")) return;
     try { await sendPasswordResetEmail(auth, s.email); msg("Reset link sent to " + s.email, true); } catch (e) { msg("Couldn't send: " + (e.code || e.message)); }
   };
@@ -244,9 +246,83 @@ function refreshMeta() {
   $("d-block").className = "btn full" + (s.blocked ? "" : " dng");
 }
 
+/* ---------- add a shop (admin chooses the code) ---------- */
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+const pseudoEmail = () => "nm" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + "@nadukaan.app";
+
+async function createShop(d, code) {
+  const h = await sha(code);
+  if ((await getDoc(doc(db, "codeIndex", h))).exists()) throw Object.assign(new Error("code-taken"), { code: "code-taken" });
+  const email = d.email || pseudoEmail();
+  const cred = await createUserWithEmailAndPassword(creatorAuth, email, code);
+  try {
+    await setDoc(doc(creatorDb, "shops", cred.user.uid), { name: d.name, address: d.address, phone: d.phone, gstin: d.gstin, email, noEmail: !d.email, createdBy: "admin", createdAt: serverTimestamp() });
+    await setDoc(doc(creatorDb, "codeIndex", h), { email, uid: cred.user.uid });
+  } catch (e) {
+    await deleteUser(cred.user).catch(() => {});
+    throw e;
+  }
+  await signOut(creatorAuth).catch(() => {});
+}
+
+function renderAddForm() {
+  sel = null; renderTable();
+  const box = $("a-detail");
+  box.innerHTML = `
+  <div class="dcard">
+    <div class="dhead"><div class="av" style="background:#2f6fed">+</div><div><h3>Add a shop</h3><span class="muted" style="font-size:13px">You choose the login code</span></div></div>
+    <div class="dsec"><h4>Shop details</h4>
+      <div class="f2">
+        <div class="full"><span class="lab">Shop name *</span><input id="n-name"></div>
+        <div><span class="lab">Mobile *</span><input id="n-phone" inputmode="numeric" maxlength="10"></div>
+        <div><span class="lab">GSTIN</span><input id="n-gstin" maxlength="15"></div>
+        <div class="full"><span class="lab">Address</span><input id="n-addr"></div>
+      </div>
+    </div>
+    <div class="dsec"><h4>Login</h4>
+      <div class="f2">
+        <div class="full"><span class="lab">Email (optional)</span><input id="n-email" type="email" placeholder="Leave empty if the shop has no email"></div>
+        <div class="full"><span class="lab">6-digit code *</span>
+          <div class="row" style="margin:3px 0 0"><input id="n-code" inputmode="numeric" maxlength="6" placeholder="6 digits" style="flex:1;margin:0"><button id="n-gen" class="btn">Generate</button></div></div>
+      </div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">With no email, the shop logs in with the code only. If they forget it, use Reset code.</p>
+    </div>
+    <p id="n-msg" class="note"></p>
+    <div class="acts" id="n-acts"><button id="n-create" class="btn primary full">Create shop</button><button id="n-cancel" class="btn full">Cancel</button></div>
+    <div id="n-done" hidden></div>
+  </div>`;
+  const msg = (t, ok) => { $("n-msg").className = "note " + (ok ? "ok" : "err"); $("n-msg").textContent = t; };
+  $("n-gen").onclick = () => { $("n-code").value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000); };
+  $("n-cancel").onclick = () => { $("a-detail").innerHTML = ""; renderDetail(); };
+  $("n-create").onclick = async () => {
+    const d = { name: $("n-name").value.trim(), phone: $("n-phone").value.trim(), address: $("n-addr").value.trim(), gstin: $("n-gstin").value.trim().toUpperCase(), email: $("n-email").value.trim() };
+    const code = $("n-code").value.trim();
+    if (!d.name) return msg("Enter shop name.");
+    if (!/^\d{10}$/.test(d.phone)) return msg("Enter 10-digit mobile.");
+    if (d.gstin && d.gstin.length !== 15) return msg("GSTIN must be 15 characters.");
+    if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) return msg("Enter a valid email or leave it empty.");
+    if (!/^\d{6}$/.test(code)) return msg("The code must be exactly 6 digits.");
+    $("n-create").disabled = true; msg("Creating…", true);
+    try {
+      await createShop(d, code);
+      msg("Shop created.", true);
+      $("n-acts").hidden = true;
+      const wa = `<a class="lnk" target="_blank" rel="noopener" href="https://wa.me/91${d.phone}?text=${encodeURIComponent("Your NaDukaan login code is " + code)}">Send on WhatsApp</a>`;
+      $("n-done").hidden = false;
+      $("n-done").innerHTML = `<div class="codebox">${esc(code)}</div><p class="muted" style="margin:0 18px 12px;text-align:center">Give this code to ${esc(d.name)}. It cannot be shown again. ${wa}</p><div class="acts" style="padding-top:0"><button id="n-again" class="btn full">Add another shop</button></div>`;
+      $("n-again").onclick = renderAddForm;
+    } catch (e) {
+      $("n-create").disabled = false;
+      const m = { "code-taken": "This code is already used by another shop. Choose a different one.", "auth/email-already-in-use": "This email already has a login. Use a different email or leave it empty.", "permission-denied": "Firestore rules not published. Publish the latest firestore.rules." };
+      msg(m[e.code] || "Couldn't create: " + (e.code || e.message));
+    }
+  };
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function download() {
   const rows = [["Shop", "Mobile", "Email", "Address", "GSTIN", "Created", "Bills", "Last bill", "Status"],
-    ...list().map(s => [s.name, s.phone, s.email, s.address, s.gstin, fmtD(created(s)), s.billCount || 0, fmtT(lastBill(s)), status(s)[0]])];
+    ...list().map(s => [s.name, s.phone, s.noEmail ? "(code only)" : s.email, s.address, s.gstin, fmtD(created(s)), s.billCount || 0, fmtT(lastBill(s)), status(s)[0]])];
   saveFile("nadukaan-shops.csv", rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n"));
 }
 

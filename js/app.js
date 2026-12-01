@@ -126,7 +126,7 @@ $("pin").addEventListener("input", e => {
 $("pin").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
 
 $("forgot").onclick = async () => {
-  const email = (lastEmail || prompt("Enter your email", store.get("ms_email") || store.get("ms_admin_email") || "") || "").trim();
+  const email = (lastEmail || prompt("Enter your email. No email? Ask your admin to reset your code.", store.get("ms_email") || store.get("ms_admin_email") || "") || "").trim();
   if (!email) return;
   try {
     await sendPasswordResetEmail(auth, email);
