@@ -68,30 +68,29 @@ function build() {
     updateTotal();
   };
   $("b-cart").onchange = e => {
+    if (!e.target.classList.contains("du")) return;
     const row = e.target.closest("[data-i]");
-    if (!row) return;
     const l = cart[+row.dataset.i];
-    if (e.target.classList.contains("wsel")) {
-      if (e.target.value === "other") l.custom = true;
-      else { l.custom = false; l.qty = parseFloat(e.target.value); l.du = l.qty < 1 ? small(l.unit) : l.unit; }
-      renderCart();
-    } else if (e.target.classList.contains("du")) {
-      const v = parseFloat(row.querySelector(".q").value) || 0;
-      l.du = e.target.value;
-      l.qty = fromDisp(l, v);
-      row.querySelector(".amt").textContent = rupee(l.qty * l.price);
-      updateTotal();
-    }
+    const v = parseFloat(row.querySelector(".q").value) || 0;
+    l.du = e.target.value;
+    l.qty = fromDisp(l, v);
+    row.querySelector(".amt").textContent = rupee(l.qty * l.price);
+    updateTotal();
   };
+  $("b-cart").addEventListener("focusout", e => {
+    if (!e.target.classList.contains("p")) return;
+    const l = cart[+e.target.closest("[data-i]").dataset.i];
+    setTimeout(() => { if (l) { l.editRate = false; renderCart(); } }, 120);
+  });
   $("b-cart").onclick = e => {
     const row = e.target.closest("[data-i]");
     if (!row) return;
-    const l = cart[+row.dataset.i];
-    if (e.target.classList.contains("x")) { cart.splice(+row.dataset.i, 1); renderCart(); }
-    else if (e.target.classList.contains("chip")) {
-      l.qty = parseFloat(e.target.dataset.q);
-      l.du = l.qty < 1 ? small(l.unit) : l.unit;
-      renderCart();
+    const i = +row.dataset.i, l = cart[i];
+    if (e.target.classList.contains("x")) { cart.splice(i, 1); renderCart(); }
+    else if (e.target.classList.contains("rate")) {
+      l.editRate = true; renderCart();
+      const inp = $("b-cart").querySelector(`[data-i="${i}"] .p`);
+      if (inp) { inp.focus(); inp.select(); }
     }
   };
   $("b-cphone").oninput = e => {
@@ -155,25 +154,23 @@ const isW = u => u === "kg" || u === "L";
 const small = u => u === "kg" ? "g" : "ml";
 const toDisp = l => (isW(l.unit) && l.du === small(l.unit)) ? Math.round(l.qty * 1000 * 1000) / 1000 : l.qty;
 const fromDisp = (l, v) => Math.round(((isW(l.unit) && l.du === small(l.unit)) ? v / 1000 : v) * 10000) / 10000;
-const CHIPS = { kg: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10], L: [0.05, 0.1, 0.25, 0.5, 1, 2, 5] };
 
 function renderCart() {
   $("b-cart").innerHTML = cart.length ? cart.map((l, i) => {
     const w = isW(l.unit);
     const sm = small(l.unit);
-    const cur = w ? CHIPS[l.unit].find(q => Math.abs(q - l.qty) < 1e-9) : undefined;
-    const other = w && (l.custom || cur === undefined);
-    const qty = w
-      ? `<select class="wsel">${CHIPS[l.unit].map(q => `<option value="${q}"${!other && q === cur ? " selected" : ""}>${fmtQty(q, l.unit)}</option>`).join("")}<option value="other"${other ? " selected" : ""}>Type weight…</option></select>` +
-        `<input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}"${other ? "" : " hidden"}>` +
-        (other ? `<select class="du"><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option></select>` : "")
-      : `<input class="q" type="number" inputmode="decimal" step="any" value="${l.qty}"><span class="lab">${esc(l.unit)}</span>`;
+    const unit = w
+      ? `<select class="du"><option value="${l.unit}"${l.du !== sm ? " selected" : ""}>${l.unit}</option><option value="${sm}"${l.du === sm ? " selected" : ""}>${sm}</option></select>`
+      : `<span class="unit">${esc(l.unit)}</span>`;
+    const rate = l.editRate
+      ? `<span class="lab">₹</span><input class="p" type="number" inputmode="decimal" step="any" value="${l.price}"><span class="lab">per ${esc(l.unit)}</span>`
+      : `<button class="rate" type="button">₹${l.price} per ${esc(l.unit)} ✎</button>`;
     return `
     <div class="line" data-i="${i}">
       <div class="l1"><b>${esc(l.name)}</b><span class="lamt"><b class="amt">${rupee(l.qty * l.price)}</b><button class="x btn ghost" aria-label="Remove">✕</button></span></div>
-      <div class="l2"><span class="lab">Qty</span>${qty}<span class="lab">Rate ₹</span><input class="p" type="number" inputmode="decimal" step="any" value="${l.price}"><span class="lab">/${esc(l.unit)}</span></div>
+      <div class="l2"><span class="lab">Qty</span><input class="q" type="number" inputmode="decimal" step="any" value="${toDisp(l)}">${unit}<span class="sp"></span>${rate}</div>
     </div>`;
-  }).join("") : `<p class="muted" style="margin:0">Tap items above to add to the bill.</p>`;
+  }).join("") : `<p class="muted" style="margin:0">Search an item above and tap it to add.</p>`;
   updateTotal();
 }
 
@@ -193,7 +190,7 @@ async function save() {
   if (saving) return;
   const err = $("b-err");
   err.textContent = "";
-  const lines = cart.filter(l => l.qty > 0).map(l => { const { du, custom, ...x } = l; return { ...x, amount: r2(l.qty * l.price) }; });
+  const lines = cart.filter(l => l.qty > 0).map(l => { const { du, custom, editRate, ...x } = l; return { ...x, amount: r2(l.qty * l.price) }; });
   if (!lines.length) return err.textContent = "Add at least one item.";
   const customer = { name: $("b-cname").value.trim(), phone: $("b-cphone").value.trim(), address: $("b-caddr").value.trim() };
   const t = r2(lines.reduce((s, l) => s + l.amount, 0));

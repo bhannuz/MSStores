@@ -1,8 +1,8 @@
 import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = "2026-11-30 v11";
+const VERSION = "2026-12-01 v12";
 let lastCode = "";
 let adminIntent = false;
 let lastEmail = "";
@@ -62,7 +62,7 @@ async function showApp(user) {
   state.uid = user.uid;
   state.shop = snap.data();
   store.set("ms_email", user.email);
-  $("shop-name").textContent = state.shop.name || "My shop";
+  renderProfile();
   $("login").hidden = true;
   $("app").hidden = false;
   document.dispatchEvent(new CustomEvent("signedin", { detail: state }));
@@ -188,12 +188,83 @@ $("code-done").onclick = () => {
   showApp(auth.currentUser);
 };
 
-$("logout-btn").onclick = async () => {
+async function logout() {
   store.del("ms_email");
   store.del("ms_shop");
   try { await signOut(auth); } catch (e) {}
   location.reload();
+}
+
+/* ---------- shop profile (top right icon) ---------- */
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PCOLORS = ["#2f6fed", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
+const pcolor = n => PCOLORS[[...String(n || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % PCOLORS.length];
+const initialOf = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
+
+function renderProfile() {
+  const s = state.shop || {};
+  $("shop-name").textContent = s.name || "NaDukaan";
+  $("profile-btn").textContent = initialOf(s.name);
+  $("profile-btn").style.background = pcolor(s.name);
+}
+
+function profileView(msgHtml) {
+  const s = state.shop || {};
+  const login = s.noEmail ? "Code only" : (s.email || (auth.currentUser && auth.currentUser.email) || "-");
+  $("profile-panel").innerHTML = `
+    <div class="pf-head"><div class="pf-av" style="background:${pcolor(s.name)}">${esc(initialOf(s.name))}</div><div><b>${esc(s.name || "")}</b><span>Shop profile</span></div></div>
+    <div class="pf-body">
+      <div class="pf-kv"><span>Mobile</span>${esc(s.phone || "-")}</div>
+      <div class="pf-kv"><span>Address</span>${esc(s.address || "-")}</div>
+      <div class="pf-kv"><span>GSTIN</span>${esc(s.gstin || "-")}</div>
+      <div class="pf-kv"><span>Login</span>${esc(login)}</div>
+      ${msgHtml || ""}
+      <button id="pf-edit" class="btn">Edit details</button>
+      <button id="pf-out" class="btn dng">Sign out</button>
+    </div>`;
+  $("pf-edit").onclick = profileEdit;
+  $("pf-out").onclick = logout;
+}
+
+function profileEdit() {
+  const s = state.shop || {};
+  $("profile-panel").innerHTML = `
+    <div class="pf-head"><div class="pf-av" style="background:${pcolor(s.name)}">${esc(initialOf(s.name))}</div><div><b>Edit details</b><span>Printed on every bill</span></div></div>
+    <div class="pf-body">
+      <input id="pf-name" placeholder="Shop name" value="${esc(s.name)}">
+      <input id="pf-phone" inputmode="numeric" maxlength="10" placeholder="Mobile" value="${esc(s.phone)}">
+      <input id="pf-addr" placeholder="Address" value="${esc(s.address)}">
+      <input id="pf-gstin" maxlength="15" placeholder="GSTIN (optional)" value="${esc(s.gstin)}">
+      <p id="pf-err" class="error"></p>
+      <button id="pf-save" class="btn primary">Save</button>
+      <button id="pf-cancel" class="btn ghost">Cancel</button>
+    </div>`;
+  $("pf-cancel").onclick = () => profileView();
+  $("pf-save").onclick = async () => {
+    const d = { name: $("pf-name").value.trim(), phone: $("pf-phone").value.trim(), address: $("pf-addr").value.trim(), gstin: $("pf-gstin").value.trim().toUpperCase() };
+    const err = $("pf-err");
+    if (!d.name) { err.textContent = "Enter shop name."; return; }
+    if (!/^\d{10}$/.test(d.phone)) { err.textContent = "Enter 10-digit mobile."; return; }
+    if (d.gstin && d.gstin.length !== 15) { err.textContent = "GSTIN must be 15 characters."; return; }
+    try {
+      await updateDoc(doc(db, "shops", state.uid), d);
+      Object.assign(state.shop, d);
+      renderProfile();
+      profileView('<p class="ok" style="margin:0 0 8px">Saved.</p>');
+    } catch (e) { err.textContent = "Couldn't save. Check internet and try again."; }
+  };
+}
+
+$("profile-btn").onclick = e => {
+  e.stopPropagation();
+  const p = $("profile-panel");
+  p.hidden = !p.hidden;
+  if (!p.hidden) profileView();
 };
+document.addEventListener("click", e => {
+  const p = $("profile-panel");
+  if (!p.hidden && !e.composedPath().includes(p) && e.target.id !== "profile-btn") p.hidden = true;
+});
 
 function go(t) {
   document.querySelectorAll(".bottomnav button").forEach(x => x.classList.toggle("active", x.dataset.tab === t));
