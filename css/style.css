@@ -264,3 +264,20 @@ body{background:var(--bg)}
   .bottomnav button.active{background:var(--soft)}
 }
 .item:hover,.crow:hover{background:#f6f8ff}
+
+/* ---------- expandable bill rows ---------- */
+.bitem{border-bottom:1px solid var(--line)}
+.bitem:last-child{border-bottom:none}
+.bitem .crow{border-bottom:none;cursor:pointer}
+.tg{color:var(--accent);font-weight:500}
+.chev{display:inline-block;width:6px;height:6px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);margin:0 2px 2px 6px;transition:transform .15s}
+.bitem.open .chev{transform:rotate(-135deg);margin-bottom:-2px}
+.bdet{display:none;background:#f7f9ff;border-top:1px dashed var(--line);padding:8px 14px 12px 58px;font-size:13px}
+.bitem.open .bdet{display:block}
+.bdet .dl{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 12px;padding:4px 0;align-items:baseline}
+.bdet .dl>*:nth-child(n+2){text-align:right;white-space:nowrap}
+.bdet .dn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdet .dh{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.bdet .dsum{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.bdet .dsum .bal{color:var(--bad)}
+@media (max-width:560px){.bdet{padding-left:14px}.bdet .dl{gap:4px 8px}}
