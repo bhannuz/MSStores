@@ -232,3 +232,35 @@ main{padding-bottom:150px}
   .pbill .head>div{width:50%!important}
   .pbill .right{text-align:right!important}
 }
+
+/* ================= Royal blue theme ================= */
+:root{--bg:#f2f4f9;--accent:#2f6fed;--navy:#0f1b3d;--soft:#e4ecff;--r:12px}
+body{background:var(--bg)}
+.card{border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.btn.primary{background:var(--accent)}
+.fab{background:var(--accent);box-shadow:0 6px 16px rgba(47,111,237,.35)}
+#login{background:var(--accent)}
+.login-card{border:none;border-radius:20px;padding:26px 22px;box-shadow:0 18px 40px rgba(15,27,61,.28)}
+.logo{width:68px;height:68px;border-radius:18px}
+.appname{font-size:24px}
+.topbar{box-shadow:0 1px 0 var(--line)}
+.hero{background:var(--navy);color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 6px 18px rgba(15,27,61,.22)}
+.hero .htop{display:flex;justify-content:space-between;font-size:13px;opacity:.85}
+.hero .hnum{font-size:32px;font-weight:700;margin:2px 0 12px;letter-spacing:-.5px}
+.hero .hrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero .hrow div{background:rgba(255,255,255,.14);border-radius:12px;padding:9px 12px}
+.hero .hrow span{display:block;font-size:12px;opacity:.85}
+.hero .hrow b{font-size:17px}
+.pill.active{background:var(--accent)}
+.cav{width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:0 0 auto}
+.cwho{display:flex;align-items:center;gap:10px;min-width:0}
+.bottomnav button{font-size:12px}
+.bottomnav .ni{width:52px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:2px;transition:background .15s}
+.bottomnav button.active{color:var(--accent);font-weight:600}
+.bottomnav button.active .ni{background:var(--soft)}
+@media (min-width:900px){
+  .bottomnav button{flex-direction:row;gap:10px;font-size:15px}
+  .bottomnav .ni{width:auto;height:auto;background:transparent!important;margin:0}
+  .bottomnav button.active{background:var(--soft)}
+}
+.item:hover,.crow:hover{background:#f6f8ff}
