@@ -170,7 +170,7 @@ function render() {
   const rows = list.filter(c => (c.name + c.phone).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = rows.length ? rows.map(c => `
     <div class="item" data-id="${esc(c.id)}">
-      <div><b>${esc(c.name)}</b><div class="muted" style="margin:0;font-size:13px">${esc(c.phone)}</div></div>
+      <div class="cwho"><div class="cav">${esc(c.name.trim().charAt(0).toUpperCase() || "?")}</div><div><b>${esc(c.name)}</b><div class="muted" style="margin:0;font-size:13px">${esc(c.phone)}</div></div></div>
       ${(c.balance || 0) > 0 ? `<div class="low">Due ${rupee(c.balance)}</div>` : ""}
     </div>`).join("") : `<p class="muted" style="text-align:center;margin-top:24px">No customers yet. Tap "+ Add customer".</p>`;
 }

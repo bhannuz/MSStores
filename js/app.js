@@ -2,7 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = "2026-12-01 v12";
+const VERSION = "2026-12-01 v13";
 let lastCode = "";
 let adminIntent = false;
 let lastEmail = "";
@@ -198,7 +198,7 @@ async function logout() {
 /* ---------- shop profile (top right icon) ---------- */
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PCOLORS = ["#2f6fed", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
-const pcolor = n => PCOLORS[[...String(n || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % PCOLORS.length];
+const pcolor = () => "#2f6fed";
 const initialOf = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
 
 function renderProfile() {

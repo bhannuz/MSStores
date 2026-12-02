@@ -14,7 +14,7 @@ const cur = () => view === "today" ? today : bills;
 
 function build() {
   root.innerHTML = `
-  <div class="card"><div class="stat" id="h-stat"></div></div>
+  <div class="hero" id="h-stat"></div>
   <div class="pills"><button id="p-today" class="pill">Today</button><button id="p-all" class="pill">All sales</button></div>
   <div id="h-list" class="clist"></div>
   <button class="fab" id="h-fab">+ New sale</button>`;
@@ -41,9 +41,12 @@ function render() {
   $("p-all").classList.toggle("active", view === "all");
   const sum = f => today.reduce((s, b) => s + f(b), 0);
   $("h-stat").innerHTML = `
-    <div>Sales today<b>${rupee(sum(b => b.total))}</b></div>
-    <div>Cash received<b>${rupee(sum(b => b.total - balOf(b)))}</b></div>
-    <div>On khata<b>${rupee(sum(b => balOf(b)))}</b></div>`;
+    <div class="htop"><span>Today's sales</span><span>${today.length} ${today.length === 1 ? "bill" : "bills"}</span></div>
+    <div class="hnum">${rupee(sum(b => b.total))}</div>
+    <div class="hrow">
+      <div><span>Cash received</span><b>${rupee(sum(b => b.total - balOf(b)))}</b></div>
+      <div><span>On khata</span><b>${rupee(sum(b => balOf(b)))}</b></div>
+    </div>`;
   const list = cur();
   $("h-list").innerHTML = list.length ? list.map(b => {
     const name = (b.customer && b.customer.name) || "Cash customer";
@@ -51,6 +54,7 @@ function render() {
     const when = view === "today" ? dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     const bal = balOf(b);
     return `<div class="crow">
+      <div class="cav">${esc(name.trim().charAt(0).toUpperCase() || "?")}</div>
       <div class="cm"><b>${esc(name)}</b><span>#${b.no} · ${(b.lines || []).length} ${(b.lines || []).length === 1 ? "item" : "items"} · ${when}</span></div>
       <div class="ca"><b>${rupee(b.total)}</b>${bal > 0 ? `<span class="bal">Balance ${rupee(bal)}</span>` : ""}</div>
       <div class="ic"><button data-act="print" data-id="${b.id}" aria-label="Print">🖨</button><button data-act="share" data-id="${b.id}" aria-label="Share">↗</button></div>

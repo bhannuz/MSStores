@@ -9,7 +9,7 @@ const root = $("admin");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const DAY = 864e5;
 document.body.classList.add("adm-page");
-const COLORS = ["#2f6fed", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
+const COLORS = ["#2f6fed", "#1d4ed8", "#4f46e5", "#0284c7", "#0f766e", "#6366f1"];
 const colorOf = n => COLORS[[...String(n || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const initial = n => esc(String(n || "?").trim().charAt(0).toUpperCase());
 
