@@ -281,3 +281,28 @@ body{background:var(--bg)}
 .bdet .dsum{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .bdet .dsum .bal{color:var(--bad)}
 @media (max-width:560px){.bdet{padding-left:14px}.bdet .dl{gap:4px 8px}}
+
+/* ---------- bill details: clearer typography ---------- */
+.bdet{padding:10px 16px 14px 58px;background:#f7f9ff}
+.bdet .dl{display:grid;grid-template-columns:minmax(0,1fr) 72px 88px 82px;gap:0 10px;padding:9px 0;align-items:baseline;border-bottom:1px dashed #dde4f3;font-variant-numeric:tabular-nums}
+.bdet .dn{font-size:14px;font-weight:600;color:var(--text)}
+.bdet .dl span:nth-child(2){font-size:13px;color:var(--text)}
+.bdet .dl span:nth-child(3){font-size:12px;color:var(--muted)}
+.bdet .dl b{font-size:14px;font-weight:700;color:var(--text)}
+.bdet .dh{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:2px 0 7px;border-bottom:1px solid var(--line)}
+.bdet .dh span{font-size:11px!important;color:var(--muted)!important}
+.bdet .dsum{margin-top:12px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--text)}
+.dsum .dt span{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.dsum .dt b{font-size:24px;font-weight:700;letter-spacing:-.4px;line-height:1.15}
+.dsum .dr{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:13px;color:var(--muted)}
+.dsum .dr b{color:var(--text);font-weight:700}
+.pill-b{display:inline-block;padding:4px 11px;border-radius:14px;font-size:12px;font-weight:600}
+.pill-b.paid{background:#e3f6e8;color:#15803d}
+.pill-b.due{background:#fde8e8;color:#b91c1c}
+@media (max-width:560px){
+  .bdet{padding:10px 14px 14px}
+  .bdet .dl{grid-template-columns:minmax(0,1fr) 56px 68px 66px;gap:0 6px}
+  .bdet .dn{font-size:13px}
+  .dsum .dt b{font-size:22px}
+}
+.bdet .dmeta{font-size:12px;color:var(--muted);padding-bottom:8px}
