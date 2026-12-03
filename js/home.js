@@ -62,24 +62,29 @@ function render() {
   $("h-list").innerHTML = list.length ? list.map(b => {
     const name = (b.customer && b.customer.name) || "Cash customer";
     const dt = new Date(b.date);
-    const when = view === "today" ? dt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const dd = dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const tt = dt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+    const ph = (b.customer && b.customer.phone) ? " · " + esc(b.customer.phone) : "";
     const bal = balOf(b);
     const lines = b.lines || [];
     const n = lines.length;
     const isOpen = open.has(b.id);
     const det = lines.map(l => `<div class="dl"><span class="dn">${esc(l.name)}</span><span>${esc(fmtQty(l.qty, l.unit))}</span><span>₹${l.price}/${esc(l.unit)}</span><b>${rupee(l.amount)}</b></div>`).join("");
-    const sumLine = bal > 0 ? `Total ${rupee(b.total)} · Received ${rupee(b.total - bal)} · <span class="bal">Balance ${rupee(bal)}</span>` : `Total ${rupee(b.total)} · Paid in full`;
+    const sumHtml = bal > 0
+      ? `<div class="dsum"><div class="dt"><span>Total</span><b>${rupee(b.total)}</b></div><div class="dr"><span>Received <b>${rupee(b.total - bal)}</b></span><span class="pill-b due">Balance ${rupee(bal)}</span></div></div>`
+      : `<div class="dsum"><div class="dt"><span>Total</span><b>${rupee(b.total)}</b></div><div class="dr"><span class="pill-b paid">✓ Paid in full</span></div></div>`;
     return `<div class="bitem${isOpen ? " open" : ""}" data-id="${b.id}">
       <div class="crow" role="button" tabindex="0" aria-expanded="${isOpen}">
         <div class="cav">${esc(name.trim().charAt(0).toUpperCase() || "?")}</div>
-        <div class="cm"><b>${esc(name)}</b><span>#${b.no} · <span class="tg">${n} ${n === 1 ? "item" : "items"}<i class="chev"></i></span> · ${when}</span></div>
+        <div class="cm"><b>${esc(name)}</b><span>#${b.no} · <span class="tg">${n} ${n === 1 ? "item" : "items"}<i class="chev"></i></span></span></div>
         <div class="ca"><b>${rupee(b.total)}</b>${bal > 0 ? `<span class="bal">Balance ${rupee(bal)}</span>` : ""}</div>
         <div class="ic"><button data-act="print" data-id="${b.id}" aria-label="Print">🖨</button><button data-act="share" data-id="${b.id}" aria-label="Share">↗</button></div>
       </div>
       <div class="bdet">
+        <div class="dmeta">${dd} · ${tt}${ph}</div>
         <div class="dl dh"><span class="dn">Item</span><span>Qty</span><span>Rate</span><span>Amount</span></div>
         ${det}
-        <div class="dsum">${sumLine}</div>
+        ${sumHtml}
       </div>
     </div>`;
   }).join("") : `<p class="muted" style="text-align:center;margin:24px 0">${view === "today" ? "No sales today yet." : "No bills yet."} Tap New sale to start.</p>`;
