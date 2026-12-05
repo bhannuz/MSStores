@@ -57,7 +57,9 @@ async function showAppInner(user) {
       if (a.exists()) { store.set("ms_admin_email", user.email); location.href = "admin.html"; return; }
     } catch (e) {}
   }
-  const snap = await getDoc(doc(db, "shops", user.uid));
+  let sid = user.uid;
+  try { const l = await getDoc(doc(db, "links", user.uid)); if (l.exists()) sid = l.data().shopId; } catch (e) {}
+  const snap = await getDoc(doc(db, "shops", sid));
   if (snap.exists() && snap.data().blocked) {
     notice = "Your account is blocked. Contact admin.";
     await signOut(auth);
@@ -71,7 +73,7 @@ async function showAppInner(user) {
     await signOut(auth);
     return;
   }
-  state.uid = user.uid;
+  state.uid = sid;
   state.shop = snap.data();
   store.set("ms_email", user.email);
   renderProfile();

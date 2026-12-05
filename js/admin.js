@@ -1,6 +1,6 @@
 import { app, auth, db, creatorAuth, creatorDb } from "./firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, doc, getDoc, setDoc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, getDoc, setDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { saveFile } from "./importer.js";
 
@@ -179,24 +179,20 @@ function renderDetail() {
     try { await sendPasswordResetEmail(auth, s.email); msg("Reset link sent to " + s.email, true); } catch (e) { msg("Couldn't send: " + (e.code || e.message)); }
   };
   $("d-code").onclick = async () => {
-    if (!confirm("Create a new code for " + s.name + "? Their old code will stop working.")) return;
-    msg("Creating new code…", true);
+    const v = prompt("New 6-digit code for " + s.name + ".\nLeave empty for a random code. The old code will stop working.");
+    if (v === null) return;
+    let code = v.trim();
+    if (!code) code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+    if (!/^\d{6}$/.test(code)) return msg("The code must be exactly 6 digits.");
+    msg("Setting new code…", true);
     try {
-      let code;
-      try {
-        const res = await httpsCallable(getFunctions(app, "asia-south1"), "resetShopCode")({ shopId: s.id });
-        code = res.data.code;
-        try { await updateDoc(doc(db, "shops", s.id), { code }); } catch (e) {}
-      } catch (fe) {
-        if (fe.code !== "functions/not-found" && fe.code !== "functions/internal") throw fe;
-        code = await clientReset(s);
-      }
+      await relink(s, code);
       msg("New code created.", true);
       const wa = /^\d{10}$/.test(s.phone) ? `<a class="lnk" target="_blank" rel="noopener" href="https://wa.me/91${s.phone}?text=${encodeURIComponent("Your NaDukaan login code is " + code)}">Send on WhatsApp</a>` : "";
       $("d-codebox").hidden = false;
-      $("d-codebox").innerHTML = `<div class="codebox">${esc(code)}</div><p class="muted" style="margin:0 18px 16px;text-align:center">Tell the shop owner this code. It is shown only once. ${wa}</p>`;
+      $("d-codebox").innerHTML = `<div class="codebox">${esc(code)}</div><p class="muted" style="margin:0 18px 16px;text-align:center">Tell the shop owner this code. ${wa}</p>`;
     } catch (e) {
-      msg("Couldn't reset: " + (e.code === "auth/invalid-credential" ? "Stored code no longer matches this shop's login. Use Send reset link." : (e.message || e.code)));
+      msg("Couldn't reset: " + (e.message || e.code));
     }
   };
   $("d-block").onclick = async () => {
@@ -236,23 +232,27 @@ async function createShop(d, code) {
   await signOut(creatorAuth).catch(() => {});
 }
 
-async function clientReset(s) {
-  let cur = s.code;
-  if (!cur) cur = (prompt("Current code of this shop (if you know it). Leave empty to cancel.") || "").trim();
-  if (!cur) throw Object.assign(new Error("Cancelled. Without the current code, the only ways are Send reset link or deploying the Cloud Function (functions folder)."), { code: "no-code" });
-  let code, h;
-  for (let i = 0; i < 20; i++) {
-    code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
-    h = await sha(code);
-    if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
+/* new login for an existing shop: no old password needed, shop data stays under the same shop id */
+async function relink(s, code) {
+  const h = await sha(code);
+  const ix = await getDoc(doc(db, "codeIndex", h));
+  if (ix.exists()) {
+    let oid = ix.data().uid;
+    try { const l = await getDoc(doc(db, "links", oid)); if (l.exists()) oid = l.data().shopId; } catch (e) {}
+    const o = shops.find(x => x.id === oid);
+    if (oid !== s.id && o && (!o.code || o.code === code)) throw Object.assign(new Error("This code is already used by " + o.name + ". Choose another."), { code: "code-taken" });
   }
-  const cred = await signInWithEmailAndPassword(creatorAuth, s.email, cur);
+  const email = pseudoEmail();
+  const cred = await createUserWithEmailAndPassword(creatorAuth, email, code);
   try {
-    await updatePassword(cred.user, code);
-    await setDoc(doc(creatorDb, "codeIndex", h), { email: s.email, uid: cred.user.uid });
+    await setDoc(doc(db, "links", cred.user.uid), { shopId: s.id, createdAt: serverTimestamp() });
+    await setDoc(doc(db, "codeIndex", h), { email, uid: cred.user.uid });
+    await updateDoc(doc(db, "shops", s.id), { code });
+  } catch (e) {
+    await deleteUser(cred.user).catch(() => {});
+    throw e;
   } finally { await signOut(creatorAuth).catch(() => {}); }
-  await updateDoc(doc(db, "shops", s.id), { code });
-  return code;
+  if (s.code && s.code !== code) { try { await deleteDoc(doc(db, "codeIndex", await sha(s.code))); } catch (e) {} }
 }
 
 function renderAddForm() {
