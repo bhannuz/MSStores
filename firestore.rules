@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     match /links/{id} {
-      allow read: if request.auth != null && request.auth.uid == id;
+      allow read: if (request.auth != null && request.auth.uid == id) || isAdmin();
       allow write: if isAdmin();
     }
 
