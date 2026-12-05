@@ -25,5 +25,6 @@ exports.resetShopCode = onCall({ region: "asia-south1" }, async req => {
 
   await admin.auth().updateUser(shopId, { password: code });
   await db.doc(`codeIndex/${h}`).set({ email: shop.data().email, uid: shopId });
+  await db.doc(`shops/${shopId}`).update({ code });
   return { code };
 });

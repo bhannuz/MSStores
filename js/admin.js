@@ -237,14 +237,16 @@ async function createShop(d, code) {
 }
 
 async function clientReset(s) {
-  if (!s.code) throw Object.assign(new Error("This shop's current code is not stored, so it cannot be changed from here. Use Send reset link, or deploy the Cloud Function."), { code: "no-code" });
+  let cur = s.code;
+  if (!cur) cur = (prompt("Current code of this shop (if you know it). Leave empty to cancel.") || "").trim();
+  if (!cur) throw Object.assign(new Error("Cancelled. Without the current code, the only ways are Send reset link or deploying the Cloud Function (functions folder)."), { code: "no-code" });
   let code, h;
   for (let i = 0; i < 20; i++) {
     code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
     h = await sha(code);
     if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
   }
-  const cred = await signInWithEmailAndPassword(creatorAuth, s.email, s.code);
+  const cred = await signInWithEmailAndPassword(creatorAuth, s.email, cur);
   try {
     await updatePassword(cred.user, code);
     await setDoc(doc(creatorDb, "codeIndex", h), { email: s.email, uid: cred.user.uid });
