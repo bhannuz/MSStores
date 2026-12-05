@@ -2,7 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, deleteUser, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = "2026-12-01 v13";
+const VERSION = "2026-12-05 v14";
 let lastCode = "";
 let adminIntent = false;
 let lastEmail = "";
@@ -38,7 +38,19 @@ function maskEmail(e) {
   return a.slice(0, 2) + "***@" + b;
 }
 
+let showing = null;
 async function showApp(user) {
+  if (showing === user.uid) return;
+  showing = user.uid;
+  try { await showAppInner(user); }
+  catch (e) {
+    notice = "Couldn't open the app (" + (e.code || e.message) + "). Check internet and try again.";
+    try { await signOut(auth); } catch (x) {}
+  }
+  showing = null;
+}
+
+async function showAppInner(user) {
   if (adminIntent) {
     try {
       const a = await getDoc(doc(db, "admins", user.uid));
@@ -87,30 +99,39 @@ const doLogin = async () => {
   const wrong = () => Object.assign(new Error("wrong"), { code: "auth/invalid-credential" });
   try {
     const idx = doc(db, "codeIndex", await sha(code));
-    let email = store.get(key), cred = null;
+    let email = store.get(key), cred = null, firstErr = null;
     lastEmail = email || "";
     if (email) {
       try { cred = await signInWithEmailAndPassword(auth, email, code); }
-      catch (e) { if (e.code === "auth/too-many-requests") throw e; }
+      catch (e) { if (e.code === "auth/too-many-requests") throw e; firstErr = e; }
     }
     if (!cred) {
       const s = await getDoc(idx);
       if (s.exists()) {
-        if (s.data().email === email) throw wrong();
-        email = s.data().email;
+        const idxEmail = s.data().email;
+        if (idxEmail === email) {
+          // same login as the saved one: a real failure (network etc.) must be shown as is
+          if (firstErr && firstErr.code !== "auth/invalid-credential" && firstErr.code !== "auth/wrong-password") throw firstErr;
+          throw wrong();
+        }
+        email = idxEmail;
         lastEmail = email;
       } else if (isAdmin) {
         email = (prompt("Admin email (first time only)") || "").trim();
         if (!email) { $("pin").value = ""; return; }
         lastEmail = email;
       } else {
-        if (email) throw wrong();
+        if (firstErr && firstErr.code !== "auth/invalid-credential" && firstErr.code !== "auth/wrong-password" && firstErr.code !== "auth/user-not-found" && firstErr.code !== "auth/invalid-email") throw firstErr;
+        store.del(key);
         err.textContent = "Code not found. Use Forgot code or Create new shop.";
         $("pin").value = "";
         return;
       }
       cred = await signInWithEmailAndPassword(auth, email, code);
     }
+    store.set(key, email);
+    // auth listener does not fire again if this same user is still signed in from before
+    showApp(cred.user);
     getDoc(idx).then(s => { if (!s.exists()) setDoc(idx, { email, uid: cred.user.uid }); }).catch(() => {});
   } catch (e) {
     err.textContent = e.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes."
@@ -165,7 +186,7 @@ $("create-btn").onclick = async () => {
       if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
     }
     cred = await createUserWithEmailAndPassword(auth, d.email, code);
-    await setDoc(doc(db, "shops", cred.user.uid), { ...d, createdAt: serverTimestamp() });
+    await setDoc(doc(db, "shops", cred.user.uid), { ...d, code, createdAt: serverTimestamp() });
     await setDoc(doc(db, "codeIndex", h), { email: d.email, uid: cred.user.uid });
     $("new-code").textContent = code;
     view("v-code");

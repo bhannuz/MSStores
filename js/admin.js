@@ -55,7 +55,7 @@ function dashView(user) {
     <button id="a-add" class="btn primary">+ Add shop</button></div>
     <div class="cards" id="a-stat"></div>
     <div class="tbar">
-      <div class="search"><span>🔍</span><input id="a-q" placeholder="Search shop, mobile or email"></div>
+      <div class="search"><span>🔍</span><input id="a-q" placeholder="Search shop, mobile, email or code"></div>
       <div class="seg" id="a-seg">
         <button class="pill-f" data-f="all">All</button>
         <button class="pill-f" data-f="active">Active</button>
@@ -90,7 +90,7 @@ const matchF = (s, f) => f === "all" ? true : f === "blocked" ? !!s.blocked : f 
 function list() {
   return shops
     .filter(s => matchF(s, filter))
-    .filter(s => (String(s.name) + s.phone + s.email).toLowerCase().includes(q))
+    .filter(s => (String(s.name) + s.phone + s.email + (s.code || "")).toLowerCase().includes(q))
     .sort((a, b) => (created(b) || 0) - (created(a) || 0));
 }
 
@@ -115,11 +115,11 @@ function renderTable() {
     const [t, c] = status(s);
     return `<tr data-id="${esc(s.id)}" class="${s.id === sel ? "sel" : ""}">
       <td><div class="shopc"><div class="av" style="background:${colorOf(s.name)}">${initial(s.name)}</div><div><b>${esc(s.name)}</b><span>${esc(s.address || "")}</span></div></div></td>
-      <td class="hide-sm">${esc(s.phone)}</td><td class="r">${s.billCount || 0}</td><td class="hide-sm">${fmtT(lastBill(s))}</td>
+      <td class="hide-sm">${esc(s.phone)}</td><td><b>${s.code ? esc(s.code) : "-"}</b></td><td class="r">${s.billCount || 0}</td><td class="hide-sm">${fmtT(lastBill(s))}</td>
       <td><span class="bd ${c}">${t}</span></td></tr>`;
   });
   $("a-table").innerHTML = rows.length
-    ? `<table class="at"><thead><tr><th>Shop</th><th class="hide-sm">Mobile</th><th class="r">Bills</th><th class="hide-sm">Last bill</th><th>Status</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    ? `<table class="at"><thead><tr><th>Shop</th><th class="hide-sm">Mobile</th><th>Code</th><th class="r">Bills</th><th class="hide-sm">Last bill</th><th>Status</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
     : `<div class="empty-t"><div>🔎</div>No shops found.</div>`;
 }
 
@@ -146,6 +146,7 @@ function renderDetail() {
     <div class="dsec">
       <h4>Account</h4>
       <div class="kv">
+        <div class="full"><span>Login code</span><b>${s.code ? esc(s.code) : "Not stored - use Reset code to create one"}</b></div>
         <div class="full"><span>Login</span>${s.noEmail ? "Code only (no email)" : esc(s.email)}</div>
         <div><span>Created</span>${fmtD(created(s))}</div>
         <div><span>Total bills</span><b id="d-bills"></b></div>
@@ -183,6 +184,7 @@ function renderDetail() {
     try {
       const res = await httpsCallable(getFunctions(app, "asia-south1"), "resetShopCode")({ shopId: s.id });
       const code = res.data.code;
+      try { await updateDoc(doc(db, "shops", s.id), { code }); } catch (e) {}
       msg("New code created.", true);
       const wa = /^\d{10}$/.test(s.phone) ? `<a class="lnk" target="_blank" rel="noopener" href="https://wa.me/91${s.phone}?text=${encodeURIComponent("Your NaDukaan login code is " + code)}">Send on WhatsApp</a>` : "";
       $("d-codebox").hidden = false;
@@ -219,7 +221,7 @@ async function createShop(d, code) {
   const email = d.email || pseudoEmail();
   const cred = await createUserWithEmailAndPassword(creatorAuth, email, code);
   try {
-    await setDoc(doc(creatorDb, "shops", cred.user.uid), { name: d.name, address: d.address, phone: d.phone, gstin: d.gstin, email, noEmail: !d.email, createdBy: "admin", createdAt: serverTimestamp() });
+    await setDoc(doc(creatorDb, "shops", cred.user.uid), { name: d.name, address: d.address, phone: d.phone, gstin: d.gstin, email, code, noEmail: !d.email, createdBy: "admin", createdAt: serverTimestamp() });
     await setDoc(doc(creatorDb, "codeIndex", h), { email, uid: cred.user.uid });
   } catch (e) {
     await deleteUser(cred.user).catch(() => {});
@@ -284,8 +286,8 @@ function renderAddForm() {
 }
 
 function download() {
-  const rows = [["Shop", "Mobile", "Email", "Address", "GSTIN", "Created", "Bills", "Last bill", "Status"],
-    ...list().map(s => [s.name, s.phone, s.noEmail ? "(code only)" : s.email, s.address, s.gstin, fmtD(created(s)), s.billCount || 0, fmtT(lastBill(s)), status(s)[0]])];
+  const rows = [["Shop", "Mobile", "Code", "Email", "Address", "GSTIN", "Created", "Bills", "Last bill", "Status"],
+    ...list().map(s => [s.name, s.phone, s.code || "", s.noEmail ? "(code only)" : s.email, s.address, s.gstin, fmtD(created(s)), s.billCount || 0, fmtT(lastBill(s)), status(s)[0]])];
   saveFile("nadukaan-shops.csv", rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n"));
 }
 
