@@ -1,5 +1,5 @@
 import { app, auth, db, creatorAuth, creatorDb } from "./firebase.js";
-import { createUserWithEmailAndPassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, deleteUser, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, doc, getDoc, setDoc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { saveFile } from "./importer.js";
@@ -182,15 +182,21 @@ function renderDetail() {
     if (!confirm("Create a new code for " + s.name + "? Their old code will stop working.")) return;
     msg("Creating new code…", true);
     try {
-      const res = await httpsCallable(getFunctions(app, "asia-south1"), "resetShopCode")({ shopId: s.id });
-      const code = res.data.code;
-      try { await updateDoc(doc(db, "shops", s.id), { code }); } catch (e) {}
+      let code;
+      try {
+        const res = await httpsCallable(getFunctions(app, "asia-south1"), "resetShopCode")({ shopId: s.id });
+        code = res.data.code;
+        try { await updateDoc(doc(db, "shops", s.id), { code }); } catch (e) {}
+      } catch (fe) {
+        if (fe.code !== "functions/not-found" && fe.code !== "functions/internal") throw fe;
+        code = await clientReset(s);
+      }
       msg("New code created.", true);
       const wa = /^\d{10}$/.test(s.phone) ? `<a class="lnk" target="_blank" rel="noopener" href="https://wa.me/91${s.phone}?text=${encodeURIComponent("Your NaDukaan login code is " + code)}">Send on WhatsApp</a>` : "";
       $("d-codebox").hidden = false;
       $("d-codebox").innerHTML = `<div class="codebox">${esc(code)}</div><p class="muted" style="margin:0 18px 16px;text-align:center">Tell the shop owner this code. It is shown only once. ${wa}</p>`;
     } catch (e) {
-      msg("Couldn't reset: " + (e.code === "functions/not-found" || e.code === "functions/internal" ? "Reset code needs a one-time setup that is not done yet. Use Send reset link instead." : (e.message || e.code)));
+      msg("Couldn't reset: " + (e.code === "auth/invalid-credential" ? "Stored code no longer matches this shop's login. Use Send reset link." : (e.message || e.code)));
     }
   };
   $("d-block").onclick = async () => {
@@ -228,6 +234,23 @@ async function createShop(d, code) {
     throw e;
   }
   await signOut(creatorAuth).catch(() => {});
+}
+
+async function clientReset(s) {
+  if (!s.code) throw Object.assign(new Error("This shop's current code is not stored, so it cannot be changed from here. Use Send reset link, or deploy the Cloud Function."), { code: "no-code" });
+  let code, h;
+  for (let i = 0; i < 20; i++) {
+    code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+    h = await sha(code);
+    if (!(await getDoc(doc(db, "codeIndex", h))).exists()) break;
+  }
+  const cred = await signInWithEmailAndPassword(creatorAuth, s.email, s.code);
+  try {
+    await updatePassword(cred.user, code);
+    await setDoc(doc(creatorDb, "codeIndex", h), { email: s.email, uid: cred.user.uid });
+  } finally { await signOut(creatorAuth).catch(() => {}); }
+  await updateDoc(doc(db, "shops", s.id), { code });
+  return code;
 }
 
 function renderAddForm() {
