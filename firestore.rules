@@ -13,23 +13,36 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    function owns(shopId) {
+      return request.auth != null && (
+        request.auth.uid == shopId ||
+        (exists(/databases/$(database)/documents/links/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/links/$(request.auth.uid)).data.shopId == shopId));
+    }
+
+    match /links/{id} {
+      allow read: if request.auth != null && request.auth.uid == id;
+      allow write: if isAdmin();
+    }
+
     match /codeIndex/{h} {
       allow get: if true;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow update: if request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow create: if (request.auth != null && request.resource.data.uid == request.auth.uid) || isAdmin();
+      allow update: if (request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /shops/{shopId} {
-      allow read: if (request.auth != null && request.auth.uid == shopId) || isAdmin();
+      allow read: if owns(shopId) || isAdmin();
       allow create: if request.auth != null && request.auth.uid == shopId && !('blocked' in request.resource.data);
-      allow update: if (request.auth != null && request.auth.uid == shopId
+      allow update: if (owns(shopId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked', 'code']))
                     || isAdmin();
       allow delete: if false;
     }
 
     match /shops/{shopId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == shopId;
+      allow read, write: if owns(shopId);
     }
   }
 }
