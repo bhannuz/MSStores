@@ -245,9 +245,17 @@ async function relink(s, code) {
   const email = pseudoEmail();
   const cred = await createUserWithEmailAndPassword(creatorAuth, email, code);
   try {
-    await setDoc(doc(db, "links", cred.user.uid), { shopId: s.id, createdAt: serverTimestamp() });
-    await setDoc(doc(db, "codeIndex", h), { email, uid: cred.user.uid });
-    await updateDoc(doc(db, "shops", s.id), { code });
+    let step = "links";
+    try {
+      await setDoc(doc(db, "links", cred.user.uid), { shopId: s.id, createdAt: serverTimestamp() });
+      step = "codeIndex";
+      await setDoc(doc(db, "codeIndex", h), { email, uid: cred.user.uid });
+      step = "shops";
+      await updateDoc(doc(db, "shops", s.id), { code });
+    } catch (e) {
+      e.message = "Permission denied at '" + step + "'. Publish the latest firestore.rules in Firebase Console (Firestore > Rules) and make sure you are logged in as admin. (" + (e.code || e.message) + ")";
+      throw e;
+    }
   } catch (e) {
     await deleteUser(cred.user).catch(() => {});
     throw e;
